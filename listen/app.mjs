@@ -52,29 +52,25 @@ const source=new Broadcast({
     people();controls();
   }
 });
-function avatar(who,you=false,showName=false) {
-  const p=person(who), chip=el('span','person'+(you?' you':''),animals[p.a]);
-  chip.title=p.name+(you?' (you)':'');
+function avatar(who,showName=false,onCard=false) {
+  const p=person(who),mine=onCard && p.a===me.a && p.name===me.name;
+  const chip=mine?button(animals[p.a],editProfile,'person'):el('span','person',animals[p.a]);
+  chip.title=mine?'Edit your name and avatar':p.name;
   chip.setAttribute('aria-label',chip.title);
-  if(showName)chip.append(el('small','',you?'You':p.name));
+  if(showName)chip.append(el('small','',p.name));
   return chip;
 }
 function people(){
-  $('profile').textContent=animals[me.a];
-  $('profile').title=me.name+' · Edit your name and avatar';
   $('players').replaceChildren();$('broadcasters').replaceChildren();
   const all=peers.filter(p=>p.id!==tab);
-  all.unshift({...me,id:tab,mode:role});
   for(const m of ['play','broadcast']){
     const group=all.filter(p=>p.mode===m);
     const area=$(m==='play'?'players':'broadcasters');
-    for(const p of group.slice(0,5))area.append(avatar(p,p.id===tab,group.length<2));
+    for(const p of group.slice(0,5))area.append(avatar(p,group.length<2));
     if(group.length>5)area.append(el('small','','+'+(group.length-5)));
   }
   $('playRole').setAttribute('aria-pressed',String(role==='play'));
   $('broadcastRole').setAttribute('aria-pressed',String(role==='broadcast'));
-  $('connection').textContent=online?all.length+' here':hadConnection?'Reconnecting…':'Connecting…';
-  $('connection').classList.toggle('live',online);
 }
 function status(ok,msg=''){
   const changed=ok!==online;
@@ -157,15 +153,21 @@ function render(s) {
   const picture=image && cover(t);
   $('art').hidden=!!t && !image;
   $('screen').className=!t?'empty':image?'music':'';
-  const src=picture||'cover.svg';
-  if($('cover').getAttribute('src')!==src)$('cover').src=src;
+  $('symbols').firstElementChild.toggleAttribute('hidden',t?.type==='youtube');
+  $('symbols').lastElementChild.toggleAttribute('hidden',!!t && t.type!=='youtube');
+  if($('cover').getAttribute('src')!==(picture||null)){
+    $('symbols').hidden=false;
+    $('cover').hidden=true;
+    if(picture)$('cover').src=picture;
+    else $('cover').removeAttribute('src');
+  }
   $('cover').classList.toggle('photo',!!picture && t.type!=='youtube');
   $('cover').alt=picture?label(t):'';
   const audio=t?.type==='live';
   const spotify=t && !audio && t.type!=='youtube';
   $('service').hidden=!spotify;
   document.querySelector('.details').hidden=!t;
-  document.title=t?label(t)+' · Listen':'Listen';
+  document.title=t?label(t):'Shared player';
   if(t){
     $('title').textContent=label(t);
     if(audio)$('title').removeAttribute('href');
@@ -174,7 +176,7 @@ function render(s) {
     if(spotify&&!s.owner&&t.type!=='jam') info.push('Opens in Spotify');
     $('subtitle').textContent=audio?'':info.filter(Boolean).join(' · ');
     $('credit').className=s.owner?'live':'';
-    $('credit').replaceChildren(avatar(t.by,false,true));
+    $('credit').replaceChildren(avatar(t.by,true,true));
     if(s.owner)$('credit').prepend(icon('radio'));
     $('credit').title=(s.owner?'Broadcast by ':'Added by ')+t.by.name;
     if(spotify){
@@ -188,7 +190,11 @@ function render(s) {
   hasData=true;
   controls();drawTime();checkOwner();
 }
-$('cover').onerror=()=>{if($('cover').getAttribute('src')!=='cover.svg'){$('cover').src='cover.svg';$('cover').classList.remove('photo');}};
+$('cover').onload=()=>{
+  if(!$('cover').naturalWidth)return;
+  $('cover').hidden=false;
+  $('symbols').hidden=true;
+};
 function row(t,past) {
   const r=el('article','item card');
   const click=()=>{
@@ -198,22 +204,27 @@ function row(t,past) {
     update({op:'select',key:t.key,expect:state.current?.key||''});
   };
   const body=button('',click,'rowTrack');
-  const img=el('img','thumb');
-  img.alt='';img.loading='lazy';img.src=cover(t)||'cover.svg';
-  img.onerror=()=>{img.onerror=null;img.src='cover.svg';};
+  const thumb=el('span','thumb'),src=cover(t);
+  const fallback=()=>thumb.replaceChildren(icon(t.type==='youtube'?'video':'music'));
+  if(src){
+    const img=el('img');
+    img.alt='';img.loading='lazy';img.onerror=fallback;img.src=src;
+    thumb.append(img);
+  }else fallback();
   const info=el('span','trackInfo');
   info.append(el('span','name',label(t)));
   const detail=el('span','subline');
   if(!past && t.pos>0)detail.append(el('span','resume','Resume at '+time(t.pos)+' · '));
   detail.append([t.author|| (t.type==='youtube'?'YouTube':'Spotify'),t.duration?time(t.duration):'',past&&t.played?new Date(t.played).toLocaleDateString(undefined,{day:'numeric',month:'short'}):''].filter(Boolean).join(' · '));
   info.append(detail);
-  body.append(img,info);
+  body.append(thumb,info);
   body.title=(past?'Add to queue':state.owner?'Track options':'Play now')+' · '+label(t);
   const menu=button('',()=>trackMenu(t,past),'flat','more');
   menu.setAttribute('aria-label','Options for '+label(t));
-  r.append(body,avatar(t.by),menu);return r;
+  r.append(body,avatar(t.by,false,true),menu);return r;
 }
 function renderLists(){
+  document.querySelector('.history').hidden=!state.past.length;
   $('queue').replaceChildren(...state.queue.map(t=>row(t,false)));
   $('past').replaceChildren(...state.past.slice(0,historySize).map(t=>row(t,true)));
   $('more').hidden=historySize>=state.past.length;
@@ -300,7 +311,6 @@ function broadcastDialog(problem=''){
 }
 $('dialog').onclick=e=>{if(e.target===$('dialog') && !document.elementFromPoint(e.clientX,e.clientY)?.closest('#dialogBody'))close();};
 $('close').onclick=close;
-$('profile').onclick=editProfile;
 $('playRole').onclick=()=>{
   if(source.mode)source.stop();
   else if(state.current?.type==='live') {level.enable();source.listen();}
@@ -311,11 +321,6 @@ $('playRole').onclick=()=>{
 };
 $('broadcastRole').onclick=()=>broadcastDialog();
 $('stopBroadcast').onclick=()=>source.stop();
-$('share').onclick=async()=>{
-  const url=location.origin+location.pathname;
-  try {await navigator.clipboard.writeText(url);toast('Room link copied.');}
-  catch{const b=modal('Room link'),f=el('input');f.value=url;f.type='text';f.readOnly=true;b.append(f);f.select();}
-};
 $('join').onclick=()=>player.join();
 $('toggle').onclick=()=>{
   if(!state.current)return;

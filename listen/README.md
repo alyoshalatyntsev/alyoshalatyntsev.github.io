@@ -1,6 +1,6 @@
 # Listen
 
-[Open Listen](https://alyoshalatyntsev.github.io/listen/). There is one public room. Anyone with the link can listen, broadcast, edit the queue and see the last 60 playable items. **Invite** copies the same address for everyone.
+[Open the shared player](https://alyoshalatyntsev.github.io/listen/). Everyone who opens the link goes straight to the same public room. Anyone can listen, broadcast, edit the queue and see the last 60 playable items.
 
 ## Play
 
