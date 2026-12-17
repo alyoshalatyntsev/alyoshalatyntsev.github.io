@@ -1,6 +1,6 @@
 # Listen
 
-[Open Listen](https://alyoshalatyntsev.github.io/listen/). There is one public room. Anyone with the link can see the participants, edit the queue and use the shared controls. Track details, including broadcast titles, can remain in the last 60 plays. **Invite** copies the same address for everyone.
+[Open Listen](https://alyoshalatyntsev.github.io/listen/). There is one public room. Anyone with the link can listen, broadcast, edit the queue and see the last 60 playable items. **Invite** copies the same address for everyone.
 
 ## Play
 
@@ -12,28 +12,24 @@ Spotify track and episode links open in Spotify. You can add a title and artist 
 
 ## Broadcast
 
-A broadcast takes over the player when a source starts playing. The previous item goes to the front of the queue with its position and paused state saved. Changes in the source replace the broadcast item. Choosing **Stop** or leaving the page returns the room to the queue. There is one active broadcaster at a time. Listeners can pause their own YouTube audio and rejoin.
+1. Open the room in desktop Chrome or Edge and start playing sound in another tab or app.
+2. Choose **Broadcast → Choose audio**. Select the tab, enable **Share tab audio** and confirm. For a desktop app, use a window or entire screen only if your browser offers audio for it. Sharing system audio can include other apps, notifications and calls.
+3. Other visitors open the same page and click **Play live audio**. The broadcaster sees a listener count and the live input level.
 
-### YouTube or YouTube Music in desktop Chrome
+The browser requires a [fresh selection](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getDisplayMedia) each time. The picker may mention screen sharing. Listen immediately stops the video track and sends only audio. It never requests the microphone. A cancelled picker or a selection without an audio track leaves playback alone. The browser, operating system or media provider may restrict audio sharing. You can always add a playable YouTube link to the queue.
 
-Only the broadcaster needs the extension.
+One person broadcasts at a time. The interrupted item goes to the front of the queue with its position and paused state saved. **Mute broadcast** silences the stream for everyone. **Pause** affects only the listener who pressed it. Resuming returns to live sound. Stop from the page or browser, close the source tab or leave Listen to return to the queue. Live audio has no replay, track links or shared seeking. Use the source app to change tracks.
 
-1. Download and unzip [Listen YouTube](listen-youtube.zip), or use the `extension` directory in this repository.
-2. Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked** and select the directory containing `manifest.json`. See [Chrome’s instructions](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked).
-3. Reload Listen, start a video in another tab of that Chrome profile, then choose **Broadcast → YouTube tab → Start broadcast**.
+[WebRTC](https://webrtc.org/getting-started/peer-connections) connects each listener directly to the broadcaster. The two peers can learn each other’s network addresses. The site has no media relay. Some firewalls and restrictive networks can prevent a direct connection.
 
-The extension checks regular YouTube and YouTube Music tabs while broadcasting. It follows the playing video and reports its ID, title, channel, playback position, duration, speed and play state. The broadcaster can use the Listen controls to pause, resume or seek the original tab. No audio or video is uploaded.
+## Optional Spotify track details
 
-### Spotify for Mac
+For Macs already using the separate Listen Broadcast app, [the Spotify details link](https://alyoshalatyntsev.github.io/listen/#spotify) opens the same room with **Broadcast** set to share track information. This optional mode shows the title, artist, artwork and position. Confirm the request on your Mac. The Mac helper reads Spotify only during sharing. Use a [Spotify Jam invitation](https://support.spotify.com/us/article/jam/) for shared audio in Spotify. Remote Jam listeners need Premium. Stop from Listen or the Mac menu bar.
 
-The [Mac download](listen-mac.zip) includes Swift source, its app metadata and an installer. On macOS 13 or newer with Apple’s command line tools installed, unzip it and run `Install.command` once. This builds `~/Applications/Listen Broadcast.app` locally and registers its URL scheme.
-
-Start a track in the Spotify desktop app. Choose **Broadcast → Spotify on Mac**, optionally paste a [Spotify Jam invitation](https://support.spotify.com/us/article/jam/), then open Listen Broadcast and confirm sharing. macOS may request permission to read Spotify through Automation. The helper shares the current title, artist, link, artwork URL, playback position, duration and play state while paired. Stop from the page or the menu bar. An invitation supplied here is cleared when broadcasting ends.
-
-Spotify handles audio and playback controls in its own app. Remote Jam listeners need Premium. See [Spotify’s developer policy](https://developer.spotify.com/policy).
+The normal [Listen link](https://alyoshalatyntsev.github.io/listen/) uses browser audio sharing and needs no installation.
 
 ## Maintenance
 
-The static site runs on GitHub Pages. Firebase Realtime Database stores a single transactional `listen/state` value, connection presence under `listen/peers` and short-lived helper pairings under `listen/pair`. The shared database rules are in [whiteboard/database.rules.json](../whiteboard/database.rules.json). A local preview connects to the same public room unless the database configuration is changed.
+GitHub Pages serves the static site. Firebase Realtime Database stores the shared playback state in `listen/state`, tab presence in `listen/peers`, short-lived connection requests and encrypted WebRTC signaling in `listen/live`, and optional Mac pairing data in `listen/pair`. Audio and video never enter the database. See [the shared rules](../whiteboard/database.rules.json). A local preview connects to the same public room unless the database configuration is changed.
 
-From the repository root, use `node --test listen/tests/*.mjs` with Node 22 or newer. After changing the Chrome extension or the Mac helper, run `python3 listen/package.py` and commit both updated ZIP files alongside their sources.
+From the repository root, run `node --test listen/tests/*.mjs` with Node 22 or newer. If updating the separate Mac helper, rebuild its source archive with `python3 listen/package.py`.

@@ -62,6 +62,8 @@ export async function commit(action) {
   return result.committed;
 }
 
+export const liveRef=id=>db.ref('listen/live/'+id);
+
 // A short-lived pairing lets the Mac report one playing track. No account credentials.
 export function pairMac(onSample,onLost) {
   const id=token(16), link=db.ref('listen/pair/'+id);

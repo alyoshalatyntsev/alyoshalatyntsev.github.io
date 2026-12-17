@@ -46,6 +46,7 @@
   </div>
   <div class="notice" id="offline" role="status" hidden></div>
   <div class="notice" id="broadcastNotice" hidden><span></span><button id="stopBroadcast">Stop</button></div>
+  <audio id="liveAudio" playsinline></audio>
   <section id="player" class="card" aria-label="Now playing">
     <div id="screen">
       <div id="frame" hidden></div>
@@ -61,11 +62,11 @@
       <a class="light" target="_blank" rel="noopener" href="https://support.spotify.com/us/article/jam/" id="jamInfo">How to join a Jam</a>
     </div>
     <div id="transport">
-      <div class="time"><span id="elapsed">0:00</span><input id="timeline" aria-label="Playback position" type="range" min="0" step=".1" value="0" max="1" disabled><span id="left">−0:00</span></div>
+      <div class="time"><span id="elapsed">0:00</span><input id="timeline" aria-label="Playback position" type="range" min="0" step=".1" value="0" max="1" disabled><canvas id="level" width="960" height="60" aria-hidden="true" hidden></canvas><span id="left">−0:00</span></div>
       <div class="buttons">
         <button id="previous" aria-label="Previous track" title="Previous track" disabled><svg><use href="#i-undo"/></svg><span>Previous</span></button>
         <button id="back" class="seek" aria-label="Back 15 seconds" title="Back 15 seconds" disabled><svg><use href="#i-seek"/></svg><span>15</span></button>
-        <button id="toggle" aria-label="Play" title="Play" disabled><svg><use href="#i-play"/></svg></button>
+        <button id="toggle" aria-label="Play" title="Play" disabled><svg><use href="#i-play"/></svg><span id="liveAction" hidden></span></button>
         <button id="forward" class="seek" title="Forward 15 seconds" aria-label="Forward 15 seconds" disabled><svg class="flip"><use href="#i-seek"/></svg><span>15</span></button>
         <button id="next" title="Next track" aria-label="Next track" disabled><span>Next</span><svg class="flip"><use href="#i-undo"/></svg></button>
       </div>

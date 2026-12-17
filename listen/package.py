@@ -1,4 +1,4 @@
-"""Build the two downloads next to the static Listen page."""
+"""Build the optional Mac metadata helper archive."""
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
@@ -15,7 +15,5 @@ def package(archive, source, folder, files):
 
 
 if __name__ == "__main__":
-    package("listen-youtube.zip", "extension", "Listen YouTube",
-            ("manifest.json", "bridge.js", "worker.js"))
     package("listen-mac.zip", "mac", "Listen Broadcast",
             ("Install.command", "Info.plist", "ListenBroadcast.swift"))

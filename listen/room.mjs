@@ -16,6 +16,7 @@ export function token(n=10) {
 }
 export const mediaKey = t => t ? t.type + '/' + t.id : '';
 export function urlFor(t) {
+  if (t.type==='live') return '';
   if (t.type==='youtube') return 'https://www.youtube.com/watch?v='+t.id;
   if (t.type==='jam') return t.id.startsWith('session.')?'https://open.spotify.com/socialsession/'+t.id.slice(8).replace('.','?si='):'https://spotify.link/'+t.id;
   return 'https://open.spotify.com/'+t.type+'/'+t.id;
@@ -59,6 +60,11 @@ export function cover(track) {
 }
 export function track(t) {
   if(!t || !validKey(t.key) || typeof t.id!=='string') return null;
+  if(t.type==='live'){
+    if(t.id!==t.key || typeof t.pub!=='string' || !/^[A-Za-z0-9+/]{87}=$/.test(t.pub))return null;
+    return {type:'live',key:t.key,id:t.id,pub:t.pub,by:person(t.by),title:'Live audio',
+            pos:clamp(t.pos,0,86400),duration:0};
+  }
   if(t.type==='youtube' ? !ytID.test(t.id) : t.type==='jam' ? !/^(?:[a-zA-Z0-9_-]{4,70}|session\.[a-zA-Z0-9]{22}(?:\.[a-zA-Z0-9_-]{6,50})?)$/.test(t.id) :
     !['track','episode'].includes(t.type)||!spID.test(t.id)) return null;
   const duration=clamp(t.duration,0,86400);
@@ -77,8 +83,9 @@ export function decode(raw) {
   try {
     const x=JSON.parse(raw);
     if (!x || typeof x!=='object' || !Number.isSafeInteger(x.rev)) return empty();
-    const list = (arr,n) => Array.isArray(arr)?arr.slice(0,n).map(track).filter(Boolean):[];
+    const list = (arr,n) => Array.isArray(arr)?arr.slice(0,n).map(track).filter(t=>t && t.type!=='live'):[];
     const current=track(x.current);
+    if(current?.type==='live' && !validKey(x.owner))return empty();
     return {current,queue:list(x.queue,LIMIT),past:list(x.past,HISTORY),cleared:list(x.cleared,LIMIT),
       playing:!!current && x.playing===true,at:clamp(x.at,0,9e12),rate:clamp(x.rate||1,.25,4),
       owner:current && validKey(x.owner)?x.owner:'',rev:clamp(x.rev,0,1e12),jam:jamLink(x.jam)};
@@ -106,7 +113,8 @@ export function change(state,action,now) {
   if (a.expect!==undefined && a.expect!==(c?.key||'')) return null;
   if (a.owner!==undefined && a.owner!==s.owner) return null;
   const index=s.queue.findIndex(t=>t.key===a.key);
-  const archive=()=>{if(c) s.past=[{...c,played:now,pos:0},...s.past].slice(0,HISTORY);};
+  // A live source is never recorded, so it cannot become a replayable track.
+  const archive=()=>{if(c && c.type!=='live') s.past=[{...c,played:now,pos:0},...s.past].slice(0,HISTORY);};
   const suspend=()=>{
     if(!c) return;
     const pos=position(s,now);
@@ -125,7 +133,7 @@ export function change(state,action,now) {
   switch(a.op) {
     case 'add': {
       const t=track(a.item);
-      if(!t) return null;
+      if(!t || t.type==='live') return null;
       if(!c) start(t);
       else s.queue.push(t);
       break;
@@ -187,6 +195,9 @@ export function change(state,action,now) {
       start(t,!!a.playing,a.who); s.jam=jam;
       s.rate=clamp(a.rate||1,.25,4); break;
     }
+    case 'liveMute':
+      if(!s.owner || s.owner!==a.owner || c?.type!=='live')return null;
+      c.pos=position(s,now);s.at=now;s.playing=!a.muted;break;
     case 'release':
       if(!s.owner || s.owner!==a.owner) return null;
       advance();break;

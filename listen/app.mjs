@@ -1,7 +1,8 @@
-import {animals,animalNames,parseLink,jamLink,person,time,token,label,urlFor,cover,mediaKey,position,empty,clamp,LIMIT} from './room.mjs';
+import {animals,animalNames,parseLink,jamLink,person,time,token,label,urlFor,cover,position,empty,clamp,LIMIT} from './room.mjs';
 import {tab,connect,connected,commit,now,identify} from './sync.mjs';
 import {Player,youtubeMeta} from './player.mjs';
-import {Broadcast} from './sources.mjs';
+import {Broadcast,canShare} from './sources.mjs';
+import {Level} from './level.mjs';
 
 const $=id=>document.getElementById(id);
 const el=(tag,cls='',text='')=>{const e=document.createElement(tag); e.className=cls;e.textContent=text;return e;};
@@ -16,7 +17,7 @@ function button(text,cb,cls='actionRow',symbol='') {
 const storage={get(k){try{return localStorage.getItem(k);}catch{return null;}},set(k,v){try{localStorage.setItem(k,v);}catch{}}};
 const animal=storage.get('listenAnimal')??storage.get('goAnimal');
 let me=person({a:animal??Math.floor(Math.random()*animals.length),name:storage.get('listenName')??storage.get('goName')});
-let state=empty(),peers=[],historySize=8,dragging=false,online=false,orphanTimer,toastTimer,shown='',hasData=false,hadConnection=false;
+let state=empty(),peers=[],historySize=8,dragging=false,online=false,orphanTimer,toastTimer,hasData=false,hadConnection=false;
 let role='play',adding=false;
 const read=()=>state;
 function toast(msg) {
@@ -37,9 +38,13 @@ function notice(msg='',join=false) {
   controls();
 }
 const player=new Player($('frame'),{read,update,notice});
+const level=new Level($('level'));
 const source=new Broadcast({
-  read,update,who:()=>me,toast,
-  ready(){if(shown==='youtube'&&$('dialog').open) showYouTube();},
+  read,update,who:()=>me,toast,audio:$('liveAudio'),refresh:controls,
+  watch:track=>level.watch(track,silent=>{
+    if(source.host){source.silent=silent;controls();}
+  }),
+  problem:msg=>broadcastDialog(msg),
   info(msg){$('broadcastNotice').hidden=!msg;$('broadcastNotice').querySelector('span').textContent=msg;},
   onChange(){
     role=source.mode?'broadcast':'play';
@@ -76,7 +81,7 @@ function status(ok,msg=''){
   online=ok;
   if(ok) hadConnection=true;
   if(changed||msg) {
-    if(!ok && source.mode) source.shutdown();
+    if(!ok)source.shutdown();
     $('offline').hidden=ok || !hadConnection&&!msg;
     $('offline').textContent=msg||'Reconnecting to the room…';
     people();controls();
@@ -90,12 +95,12 @@ function checkOwner(){
   if(!online || !id || peers.some(p=>p.id===id && p.mode==='broadcast'))return;
   if(id===tab && source.mode)return;
   orphanTimer=setTimeout(()=>{
-    if(connected() && state.owner===id && !peers.some(p=>p.id===id && p.mode==='broadcast')) update({op:'release',owner:id});
+    if(connected() && state.owner===id && !peers.some(p=>p.id===id && p.mode==='broadcast')) update({op:'release',owner:id,expect:state.current?.key});
   },4000);
 }
 function controls(){
   const t=state.current, yt=t?.type==='youtube', live=!!state.owner, mine=live&&state.owner===tab;
-  const controllable=!!yt && (!live || mine);
+  const controllable=!!yt && !live;
   const joining=yt && (player.blocked||player.localPause);
   $('previous').disabled=!online||live||!state.past.length||state.queue.length>=LIMIT;
   $('next').disabled=!online||live||!t;
@@ -103,8 +108,27 @@ function controls(){
   $('back').disabled=$('forward').disabled=!online||!controllable||!t?.duration;
   $('timeline').disabled=!online||!controllable||!t?.duration;
   $('toggle').disabled=!online||!yt||(live&&!mine&&!state.playing);
-  const run=state.playing&&!joining;
-  const verb=joining?'Join playback':run?'Pause':'Play';
+  const audio=t?.type==='live';
+  $('player').classList.toggle('liveAudio',audio);
+  $('level').hidden=$('liveAction').hidden=!audio;
+  $('timeline').hidden=audio;
+  $('toggle').classList.toggle('sharing',audio&&mine);
+  let run=state.playing&&!joining;
+  let verb=joining?'Join playback':run?'Pause':'Play';
+  if(audio){
+    const host=source.host,sub=source.listener;
+    $('toggle').disabled=!online || (mine && (!host?.end || host.busy));
+    run=mine?!!host?.track.enabled:!!sub&&!sub.paused;
+    if(mine){
+      verb=run?'Mute broadcast':'Unmute broadcast';
+      const n=source.count;
+      $('subtitle').textContent=(run?(source.silent?'No sound detected · ':''):'Muted · ')+n+(n===1?' listener':' listeners');
+    }else{
+      verb=run?(sub.connected?'Pause':'Cancel'):'Play live audio';
+      $('subtitle').textContent=!state.playing?'The broadcaster is muted':source.status||'Connect directly to the broadcaster';
+    }
+    $('liveAction').textContent=verb;
+  }
   $('toggle').setAttribute('aria-label',verb);$('toggle').title=verb;
   $('toggle').querySelector('use').setAttribute('href',run?'#i-pause':'#i-play');
   $('clear').disabled=!online||!state.queue.length;
@@ -116,6 +140,7 @@ function controls(){
 function drawTime(pos=position(state,now())){
   const total=state.current?.duration||0;
   $('elapsed').textContent=time(pos);
+  if(state.current?.type==='live'){$('left').textContent='LIVE';return;}
   $('left').textContent=total?'−'+time(Math.max(0,total-pos)):state.current?'−:−−':'−0:00';
   const slider=$('timeline');
   slider.max=String(total||1);
@@ -126,7 +151,6 @@ function drawTime(pos=position(state,now())){
 function render(s) {
   const old=state;
   state=s;
-  source.stateChanged();
   const t=s.current,mine=!!s.owner&&s.owner===tab;
   if(t?.key!==old.current?.key)dragging=false;
   const image=!!t && (t.type!=='youtube'||mine);
@@ -137,15 +161,18 @@ function render(s) {
   if($('cover').getAttribute('src')!==src)$('cover').src=src;
   $('cover').classList.toggle('photo',!!picture && t.type!=='youtube');
   $('cover').alt=picture?label(t):'';
-  const spotify=t && t.type!=='youtube';
+  const audio=t?.type==='live';
+  const spotify=t && !audio && t.type!=='youtube';
   $('service').hidden=!spotify;
   document.querySelector('.details').hidden=!t;
   document.title=t?label(t)+' · Listen':'Listen';
   if(t){
-    $('title').textContent=label(t);$('title').href=urlFor(t);
+    $('title').textContent=label(t);
+    if(audio)$('title').removeAttribute('href');
+    else $('title').href=urlFor(t);
     const info=[t.author,spotify?'Spotify':'YouTube'];
     if(spotify&&!s.owner&&t.type!=='jam') info.push('Opens in Spotify');
-    $('subtitle').textContent=info.filter(Boolean).join(' · ');
+    $('subtitle').textContent=audio?'':info.filter(Boolean).join(' · ');
     $('credit').className=s.owner?'live':'';
     $('credit').replaceChildren(avatar(t.by,false,true));
     if(s.owner)$('credit').prepend(icon('radio'));
@@ -156,6 +183,7 @@ function render(s) {
     }
   }
   player.mount(s,mine);
+  source.stateChanged();
   if(!hasData || old.owner!==s.owner || JSON.stringify([old.queue,old.past])!==JSON.stringify([s.queue,s.past])) renderLists();
   hasData=true;
   controls();drawTime();checkOwner();
@@ -190,18 +218,12 @@ function renderLists(){
   $('past').replaceChildren(...state.past.slice(0,historySize).map(t=>row(t,true)));
   $('more').hidden=historySize>=state.past.length;
 }
-function modal(title,key=''){
-  shown=key;
+function modal(title){
   const body=$('dialogBody');body.replaceChildren(el('h2','',title));
   if(!$('dialog').open)$('dialog').showModal();
   return body;
 }
-function close(){$('dialog').close();shown='';}
-function action(text,detail,fn,what=''){
-  const b=button('',fn,'actionRow',what);
-  const span=el('span','',text);
-  if(detail)span.append(el('small','',detail));b.append(span);return b;
-}
+function close(){$('dialog').close();}
 function external(text,href,cls='actionRow'){
   const a=el('a',cls,text);a.href=href;a.target='_blank';a.rel='noopener noreferrer';
   a.append(icon('external'));return a;
@@ -241,57 +263,53 @@ function editProfile(){
   field.onkeydown=e=>{if(e.key==='Enter')save();};
   b.append(grid,label,button('Save',save,'primary'));
 }
-function showYouTube(){
-  const b=modal('YouTube tab','youtube');
-  if(source.extension){
-    b.append(el('p','','This public room will follow the YouTube video playing in Chrome, including video changes, pauses and seeks. Videos stay in the shared history. Stop or close Listen to end sharing.'));
-    b.append(button('Start broadcast',()=>{close();source.start('youtube');},'primary','radio'));
-    return;
-  }
-  b.append(el('p','','To follow another YouTube tab, install the Chrome extension once on the broadcasting computer.'));
-  const list=el('ol');
-  for(const line of ['Unzip Listen YouTube.','Open chrome://extensions, enable Developer mode and choose Load unpacked.','Choose the unzipped folder and reload this page.'])list.append(el('li','',line));
-  const a=el('a','primary','Download extension');a.href='listen-youtube.zip';a.download='';
-  b.append(list,a,button('Back',broadcastDialog,'actionRow'));
-  source.send('hello');
-}
-function showSpotify(){
-  const b=modal('Spotify on Mac');
-  b.append(el('p','','Share your track, cover and playback position. To listen together, paste a Spotify Jam invitation below. Anyone in this public room can see the link. Remote listeners need Premium.'));
+function spotifyDetails(){
+  const b=modal('Spotify track details');
+  b.append(el('p','','Use the Mac helper to share artwork and track details. For shared playback, paste a Spotify Jam invitation. Anyone in the room can see this link.'));
   const field=el('input');field.type='text';field.placeholder='https://spotify.link/…';field.maxLength=512;
   const lab=el('label','','Jam invitation (optional)');lab.append(field);b.append(lab);
-  const message=el('p');message.hidden=true;b.append(message);
+  const error=el('p');error.hidden=true;b.append(error);
   b.append(button('Open Listen Broadcast',()=>{
     const jam=jamLink(field.value);
-    if(field.value.trim()&&!jam){message.hidden=false;message.textContent='Use a Spotify Jam invitation link.';return;}
-    close();source.start('spotify',jam);
+    if(field.value.trim()&&!jam){error.hidden=false;error.textContent='Use a Spotify Jam invitation link.';return;}
+    close();source.startDetails(jam);
   },'primary','radio'));
-  const p=el('p','','First time on a Mac? ');
-  const a=el('a','','Download the helper');a.href='listen-mac.zip';a.download='';p.append(a,', unzip it and run Install.command. Requires Apple’s command line tools.');b.append(p);
-  b.append(external('How to start a Jam','https://support.spotify.com/us/article/jam/'));
 }
-function broadcastDialog(){
+function broadcastDialog(problem=''){
   if(source.mode){
     modal('Broadcast').append(button('Stop broadcasting',()=>{close();source.stop();},'primary'));return;
   }
-  if(!online)return;
+  if(!online||source.picking)return;
   if(state.queue.length>=LIMIT && !state.owner){toast('Make room in the queue for the current track first.');return;}
-  const b=modal('Broadcast');
-  b.append(el('p','',state.owner?'Taking over will end the current broadcast.':state.current?'The current track will be first in the queue, saved at its present position.':'Choose what to share with everyone here.'));
-  b.append(action('YouTube tab','Follow the video playing in Chrome',showYouTube,'play'),
-    action('Spotify on Mac','Share your track or Jam invitation',showSpotify,'radio'));
+  if(location.hash==='#spotify' && !problem){spotifyDetails();return;}
+  const b=modal('Broadcast audio');
+  if(!canShare()){
+    b.append(el('p','','This browser can listen but cannot share tab audio. To broadcast, open Listen in desktop Chrome or Edge. You can also add a YouTube link to the queue.'));
+    b.append(button('Add a link',()=>{close();$('link').focus();},'primary'));
+    return;
+  }
+  if(problem)b.append(el('p','warning',problem));
+  else b.append(el('p','','Choose a playing tab and turn on “Share tab audio”. For an app, select its window or your entire screen if the browser offers audio.'));
+  b.append(el('p','','The browser asks to share a screen, but only audio goes to this public room. System audio can include notifications and calls.'));
+  if(state.current)b.append(el('p','',state.owner?'This will replace the current broadcast.':'The current track will resume from the same position when you stop.'));
+  b.append(button(problem?'Choose again':'Choose audio',()=>{
+    close();
+    level.enable();
+    source.start();
+  },'primary','radio'));
 }
 $('dialog').onclick=e=>{if(e.target===$('dialog') && !document.elementFromPoint(e.clientX,e.clientY)?.closest('#dialogBody'))close();};
 $('close').onclick=close;
 $('profile').onclick=editProfile;
 $('playRole').onclick=()=>{
   if(source.mode)source.stop();
+  else if(state.current?.type==='live') {level.enable();source.listen();}
   else if(state.current?.type==='youtube' && state.playing)player.join();
   else if(!state.current)$('link').focus();
   else if(state.current.type==='youtube'&&!state.owner)$('toggle').click();
   else if(state.current.type!=='youtube')$('openService').click();
 };
-$('broadcastRole').onclick=broadcastDialog;
+$('broadcastRole').onclick=()=>broadcastDialog();
 $('stopBroadcast').onclick=()=>source.stop();
 $('share').onclick=async()=>{
   const url=location.origin+location.pathname;
@@ -301,7 +319,7 @@ $('share').onclick=async()=>{
 $('join').onclick=()=>player.join();
 $('toggle').onclick=()=>{
   if(!state.current)return;
-  if(state.owner===tab){source.control(state.playing?'pause':'play');return;}
+  if(state.current.type==='live'){level.enable();source.toggle();return;}
   if(player.blocked||player.localPause){player.join();return;}
   if(state.owner){player.localPause=true;player.player?.pauseVideo?.();notice('Paused on this device.',true);return;}
   const pos=position(state,now());
@@ -310,8 +328,7 @@ $('toggle').onclick=()=>{
 function seek(pos){
   if(!state.current?.duration)return;
   pos=clamp(pos,0,state.current.duration);
-  if(state.owner===tab)source.control('seek',pos);
-  else if(!state.owner)player.request({pos});
+  if(!state.owner)player.request({pos});
 }
 $('back').onclick=()=>seek(position(state,now())-15);
 $('forward').onclick=()=>seek(position(state,now())+15);
