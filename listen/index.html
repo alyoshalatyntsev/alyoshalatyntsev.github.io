@@ -2,16 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f3ede2">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="robots" content="noindex">
 <title>Shared player</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script type="module" src="app.mjs?v=3"></script>
+<script type="module" src="app.mjs?v=4"></script>
 </head>
 <body>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -31,12 +31,14 @@
 </svg>
 <main>
   <div id="roles" aria-label="Your role" role="group">
-    <button class="role" id="playRole" aria-pressed="true">
-      <span class="role-title"><svg><use href="#i-play"/></svg>Play</span><span class="people" id="players"></span>
-    </button>
-    <button class="role" id="broadcastRole" aria-pressed="false">
-      <span class="role-title"><svg><use href="#i-radio"/></svg>Broadcast</span><span class="people" id="broadcasters"></span>
-    </button>
+    <div class="role">
+      <button class="role-title" id="playRole" aria-pressed="true" aria-describedby="players"><svg aria-hidden="true"><use href="#i-play"/></svg>Play</button>
+      <ul class="people" id="players" aria-labelledby="playRole"></ul>
+    </div>
+    <div class="role broadcast">
+      <button class="role-title" id="broadcastRole" aria-pressed="false" aria-describedby="broadcasters"><svg aria-hidden="true"><use href="#i-radio"/></svg>Broadcast</button>
+      <ul class="people" id="broadcasters" aria-labelledby="broadcastRole"></ul>
+    </div>
   </div>
   <div class="notice" id="offline" role="status" hidden></div>
   <div class="notice" id="broadcastNotice" hidden><span></span><button id="stopBroadcast">Stop</button></div>

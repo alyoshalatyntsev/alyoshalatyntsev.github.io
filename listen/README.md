@@ -4,6 +4,8 @@
 
 ## Play
 
+The Play and Broadcast cards list everyone currently in the room. Tap your highlighted name to change your name or avatar.
+
 Choose **Add new**, paste a YouTube video link and choose **Add**. The first item starts in the player. Further items go to the queue. Each device plays its own [YouTube embed](https://developers.google.com/youtube/iframe_api_reference). If a browser needs a click, **Join playback** catches up to the room. Videos that disallow embedding must be opened on YouTube.
 
 Use the timeline, ±15 seconds, Previous and Next, or the native YouTube controls. Space toggles playback and the left and right arrows move 15 seconds when focus is outside the controls. Select a queued item to play it now, or use its menu to move or remove it. Selecting a previously played item adds it again. **Undo** restores the most recent cleared queue ahead of any new additions. The queue holds 60 items.

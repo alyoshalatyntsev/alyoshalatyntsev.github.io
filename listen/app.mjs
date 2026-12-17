@@ -17,6 +17,7 @@ function button(text,cb,cls='actionRow',symbol='') {
 const storage={get(k){try{return localStorage.getItem(k);}catch{return null;}},set(k,v){try{localStorage.setItem(k,v);}catch{}}};
 const animal=storage.get('listenAnimal')??storage.get('goAnimal');
 let me=person({a:animal??Math.floor(Math.random()*animals.length),name:storage.get('listenName')??storage.get('goName')});
+if(animal===null)storage.set('listenAnimal',String(me.a));
 let state=empty(),peers=[],historySize=8,dragging=false,online=false,orphanTimer,toastTimer,hasData=false,hadConnection=false;
 let role='play',adding=false;
 const read=()=>state;
@@ -60,14 +61,32 @@ function avatar(who,showName=false,onCard=false) {
   if(showName)chip.append(el('small','',p.name));
   return chip;
 }
+function member(p){
+  const item=el('li'),mine=p.id===tab;
+  const chip=mine?button('',editProfile,'member mine'):el('span','member');
+  const animal=el('span','',animals[p.a]);
+  animal.setAttribute('aria-hidden','true');
+  chip.append(animal,el('bdi','',p.name));
+  if(mine){
+    chip.title='Edit your name and avatar';
+    chip.setAttribute('aria-label','Edit profile for '+p.name);
+    chip.setAttribute('aria-haspopup','dialog');
+  }
+  item.append(chip);
+  return item;
+}
+let shownPeople='';
 function people(){
-  $('players').replaceChildren();$('broadcasters').replaceChildren();
-  const all=peers.filter(p=>p.id!==tab);
+  // Show local edits immediately, without duplicating this tab when Firebase echoes them.
+  const all=[{...me,id:tab,mode:role}];
+  if(online)all.push(...peers.filter(p=>p.id!==tab));
+  const key=JSON.stringify(all);
+  if(key===shownPeople)return;
+  shownPeople=key;
   for(const m of ['play','broadcast']){
     const group=all.filter(p=>p.mode===m);
     const area=$(m==='play'?'players':'broadcasters');
-    for(const p of group.slice(0,5))area.append(avatar(p,group.length<2));
-    if(group.length>5)area.append(el('small','','+'+(group.length-5)));
+    area.replaceChildren(...group.map(member));
   }
   $('playRole').setAttribute('aria-pressed',String(role==='play'));
   $('broadcastRole').setAttribute('aria-pressed',String(role==='broadcast'));
