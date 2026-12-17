@@ -224,15 +224,21 @@ function row(t,past) {
   r.append(body,avatar(t.by,false,true),menu);return r;
 }
 function renderLists(){
-  document.querySelector('.history').hidden=!state.past.length;
   $('queue').replaceChildren(...state.queue.map(t=>row(t,false)));
   $('past').replaceChildren(...state.past.slice(0,historySize).map(t=>row(t,true)));
   $('more').hidden=historySize>=state.past.length;
 }
-function modal(title){
-  const body=$('dialogBody');body.replaceChildren(el('h2','',title));
+function modal(title,showAdd=false){
+  $('dialogTitle').textContent=title;
+  $('addForm').hidden=!showAdd;
+  const body=$('dialogContent');body.replaceChildren();
   if(!$('dialog').open)$('dialog').showModal();
   return body;
+}
+function openAdd(){
+  modal('Add to queue',true);
+  $('addError').hidden=true;
+  $('link').focus();
 }
 function close(){$('dialog').close();}
 function external(text,href,cls='actionRow'){
@@ -296,7 +302,7 @@ function broadcastDialog(problem=''){
   const b=modal('Broadcast audio');
   if(!canShare()){
     b.append(el('p','','This browser can listen but cannot share tab audio. To broadcast, open Listen in desktop Chrome or Edge. You can also add a YouTube link to the queue.'));
-    b.append(button('Add a link',()=>{close();$('link').focus();},'primary'));
+    b.append(button('Add a link',openAdd,'primary'));
     return;
   }
   if(problem)b.append(el('p','warning',problem));
@@ -311,11 +317,12 @@ function broadcastDialog(problem=''){
 }
 $('dialog').onclick=e=>{if(e.target===$('dialog') && !document.elementFromPoint(e.clientX,e.clientY)?.closest('#dialogBody'))close();};
 $('close').onclick=close;
+$('newtile').onclick=openAdd;
 $('playRole').onclick=()=>{
   if(source.mode)source.stop();
   else if(state.current?.type==='live') {level.enable();source.listen();}
   else if(state.current?.type==='youtube' && state.playing)player.join();
-  else if(!state.current)$('link').focus();
+  else if(!state.current)openAdd();
   else if(state.current.type==='youtube'&&!state.owner)$('toggle').click();
   else if(state.current.type!=='youtube')$('openService').click();
 };
@@ -376,11 +383,12 @@ $('addForm').onsubmit=async e=>{
   setAdding(false);
   if(ok){
     if(field.value===link){
-      field.value='';field.oninput();field.blur();$('spotifyTitle').blur();
+      field.value='';field.oninput();
+      if(!$('addForm').hidden)close();
     }
     if(state.current?.key===item.key)$('player').scrollIntoView({block:'nearest'});
     else toast('Added to the queue.');
-  }
+  }else if($('dialog').open&&!$('addForm').hidden)fail('Could not add this link. Try again.');
 };
 document.onkeydown=e=>{
   if($('dialog').open||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||/INPUT|TEXTAREA|BUTTON|A/.test(e.target.tagName))return;

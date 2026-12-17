@@ -8,17 +8,16 @@
 <meta name="robots" content="noindex">
 <title>Shared player</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script type="module" src="app.mjs?v=2"></script>
+<script type="module" src="app.mjs?v=3"></script>
 </head>
 <body>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4.9Q6 2.9 7.9 4L20 11Q21.7 12 20 13L7.9 20Q6 21.1 6 19Z" fill="currentColor" stroke="none"/></symbol>
 <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7.6 5v14M16.4 5v14" stroke-width="5" stroke-linecap="round"/></symbol>
 <symbol id="i-radio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.7" fill="currentColor" stroke="none"/><path d="M7.3 7.3a6.6 6.6 0 0 0 0 9.4m9.4 0a6.6 6.6 0 0 0 0-9.4M4.6 4.6a10.4 10.4 0 0 0 0 14.8m14.8 0a10.4 10.4 0 0 0 0-14.8"/></symbol>
-<symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13.5a4.6 4.6 0 0 0 6.6.2l3.6-3.6a4.6 4.6 0 0 0-6.5-6.5L11.5 6M14 10.5a4.6 4.6 0 0 0-6.6-.2l-3.6 3.6a4.6 4.6 0 0 0 6.5 6.5l2.2-2.4"/></symbol>
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
 <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 4 3 10l6 6M3 10h11c5 0 7 3 7 6 0 1.5-.4 2.6-1.5 4"/></symbol>
 <symbol id="i-seek" viewBox="0 0 32 32"><path d="M14 5a12 12 0 1 1-8.6 6.4M14 1l-4 4 4 4"/></symbol>
@@ -75,22 +74,33 @@
       <button class="flat" id="clear" disabled>Clear queue</button><button class="flat" id="undo" disabled><svg><use href="#i-undo"/></svg>Undo</button>
     </div>
     <div id="queue"></div>
-    <form id="addForm" class="card">
-      <svg><use href="#i-link"/></svg>
-      <div class="trackInfo">
-        <input type="text" name="link" id="link" inputmode="url" autocomplete="off" spellcheck="false" required maxlength="2048" aria-label="YouTube or Spotify link" placeholder="Paste a YouTube or Spotify link">
-        <input type="text" id="spotifyTitle" autocomplete="off" maxlength="140" aria-label="Spotify title" placeholder="Title and artist (optional)" hidden>
-      </div>
-      <button id="add" class="primary" type="submit"><svg><use href="#i-plus"/></svg><span>Add</span></button>
-    </form>
-    <p id="addError" role="alert" hidden></p>
+    <button id="newtile" type="button" aria-haspopup="dialog">
+      <span class="plus" aria-hidden="true">+</span>
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <use href="#i-music" x="5" y="20" width="24" height="24"/>
+        <use href="#i-video" x="35" y="20" width="24" height="24"/>
+      </svg>
+      <span class="nt">Add new</span>
+    </button>
   </section>
-  <section class="history" aria-labelledby="pastTitle" hidden>
+  <section class="history" aria-labelledby="pastTitle">
     <h3 id="pastTitle">Previously played</h3>
     <div id="past"></div><button id="more" hidden>Show more</button>
   </section>
 </main>
-<dialog id="dialog"><button id="close" class="flat" aria-label="Close"><svg><use href="#i-close"/></svg></button><div id="dialogBody"></div></dialog>
+<dialog id="dialog" aria-labelledby="dialogTitle">
+  <button id="close" class="flat" aria-label="Close"><svg><use href="#i-close"/></svg></button>
+  <div id="dialogBody">
+    <h2 id="dialogTitle"></h2>
+    <div id="dialogContent"></div>
+    <form id="addForm" hidden>
+      <input type="text" name="link" id="link" inputmode="url" autocomplete="off" spellcheck="false" required maxlength="2048" aria-label="YouTube or Spotify link" placeholder="Paste a YouTube or Spotify link">
+      <input type="text" id="spotifyTitle" autocomplete="off" maxlength="140" aria-label="Spotify title" placeholder="Title and artist (optional)" hidden>
+      <p id="addError" role="alert" hidden></p>
+      <button id="add" class="primary" type="submit"><svg><use href="#i-plus"/></svg><span>Add</span></button>
+    </form>
+  </div>
+</dialog>
 <div id="toast" role="status" hidden></div>
 <noscript>Turn on JavaScript to use the shared player.</noscript>
 </body>

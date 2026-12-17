@@ -12,7 +12,7 @@ input::placeholder{color:#787970;opacity:1}
 svg{width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .defs{display:none}
 main{width:min(100%,684px);margin:auto;padding:16px 18px 64px}
-.role,.role-title,.people,.heading,h2,.details,#credit,.time,.buttons,.notice,.service,#addForm,.item,.actionRow{display:flex;align-items:center}
+.role,.role-title,.people,.heading,h2,.details,#credit,.time,.buttons,.notice,.service,.item,.actionRow{display:flex;align-items:center}
 h2,p{margin:0}
 .light{background:#fffaf2;border:1px solid #dcd4c4;font-size:14px;min-height:36px;padding:0 12px;box-shadow:0 1px 1px #39200009}
 .light svg,.flat svg,.primary svg{width:18px;height:18px}
@@ -89,15 +89,15 @@ h2{font-size:19px;letter-spacing:-.4px;gap:8px;line-height:1.2}
 .flat{font-size:14px;background:none;color:var(--green);min-height:34px;gap:5px;padding:0 3px}
 #clear{margin-left:auto}
 #undo{margin-left:5px}
-#addForm{gap:12px;padding:9px 9px 9px 17px;border-radius:13px}
-#addForm:focus-within{border-color:var(--green);box-shadow:0 0 0 2px #236b3630}
-#addForm>svg{color:#797769}
-#addForm input{font-size:16px;outline:0;line-height:2.25}
-#spotifyTitle{border-top:1px solid var(--line)}
+#newtile{display:flex;justify-content:flex-start;align-items:center;width:100%;gap:14px;padding:8px;margin:0 0 18px;background:transparent;border-radius:10px;border:2px dashed #b9a987;font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif}
+#newtile .plus{font-size:40px;font-weight:300;line-height:1;color:#555}
+#newtile svg{width:64px;height:64px;opacity:.45;background:#dcb35c;color:#222;border-radius:4px}
+#newtile .nt{font-size:20px;font-weight:600;line-height:normal;color:#444}
+#addForm{margin-top:12px}
+#addForm input{font-size:16px;font-weight:400}
 #add[aria-busy=true] svg{display:none}
 .primary{min-height:41px;background:var(--green);color:#fff;padding:0 17px;font-size:15px;font-weight:650}
 #addError{font-size:14px;color:#932d16;margin:8px 4px 0}
-.history{margin-top:28px}
 #pastTitle,#more{font:600 15px -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;color:#666}
 #pastTitle{margin:0 0 8px}
 #more{background:transparent;margin-top:14px}
@@ -166,10 +166,7 @@ dialog .primary{width:100%;margin-top:12px}
   h2{font-size:18px;gap:6px}
   .heading{gap:6px;margin-bottom:6px}
   .flat{font-size:13px}
-  #addForm{gap:8px;padding:7px 7px 7px 11px}
-  #addForm>svg{width:18px}
   #addForm input::placeholder{font-size:14px}
-  #add{padding:0 12px;gap:4px;font-size:14px}
   .item{gap:4px;padding:9px}
   .thumb{width:75px}
   .rowTrack{gap:9px}
@@ -177,7 +174,6 @@ dialog .primary{width:100%;margin-top:12px}
   .subline{font-size:12px}
 }
 @media(max-width:370px){
-  #addForm>svg,#add svg{display:none}
   #broadcastRole .role-title{gap:3px;font-size:14px}
   .heading{gap:4px}
   .role{padding:6px}
