@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f3ede2">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="robots" content="noindex">
+<title>Listen</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script type="module" src="app.mjs"></script>
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4.9Q6 2.9 7.9 4L20 11Q21.7 12 20 13L7.9 20Q6 21.1 6 19Z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M7.6 5v14M16.4 5v14" stroke-width="5" stroke-linecap="round"/></symbol>
+<symbol id="i-radio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.7" fill="currentColor" stroke="none"/><path d="M7.3 7.3a6.6 6.6 0 0 0 0 9.4m9.4 0a6.6 6.6 0 0 0 0-9.4M4.6 4.6a10.4 10.4 0 0 0 0 14.8m14.8 0a10.4 10.4 0 0 0 0-14.8"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13.5a4.6 4.6 0 0 0 6.6.2l3.6-3.6a4.6 4.6 0 0 0-6.5-6.5L11.5 6M14 10.5a4.6 4.6 0 0 0-6.6-.2l-3.6 3.6a4.6 4.6 0 0 0 6.5 6.5l2.2-2.4"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+<symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 4 3 10l6 6M3 10h11c5 0 7 3 7 6 0 1.5-.4 2.6-1.5 4"/></symbol>
+<symbol id="i-seek" viewBox="0 0 32 32"><path d="M14 5a12 12 0 1 1-8.6 6.4M14 1l-4 4 4 4"/></symbol>
+<symbol id="i-queue" viewBox="0 0 24 24"><path d="M3 5h18M3 12h12M3 19h9"/><path d="m17 13 5 3.5-5 3.5Z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-history" viewBox="0 0 24 24"><path d="M3.5 9A9 9 0 1 1 4 16m-1-12v6h6m3-3v5l4 2"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-width="3.8" d="M5 12h.01M12 12h.01M19 12h.01"/></symbol>
+<symbol id="i-external" viewBox="0 0 24 24"><path d="m5 19 14-14M6 5h13v13"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+<symbol id="i-invite" viewBox="0 0 24 24"><path d="M15 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM3 20c0-4.1 3.6-6 8-6 1.4 0 2.3.2 3 .4M19 12v7m-3.5-3.5h7"/></symbol>
+</svg>
+<main>
+  <header>
+    <h1><img src="icon.svg" width="32" height="32" alt="">Listen</h1>
+    <div class="connection" id="connection" role="status">Connecting…</div>
+    <button id="share" class="light" title="Copy the link to this room"><svg><use href="#i-invite"/></svg>Invite</button>
+    <button id="profile" title="Edit your name and avatar" aria-label="Edit your name and avatar"></button>
+  </header>
+  <div id="roles" aria-label="Your role" role="group">
+    <button class="role" id="playRole" aria-pressed="true">
+      <span class="role-title"><svg><use href="#i-play"/></svg>Play</span><span class="people" id="players"></span>
+    </button>
+    <button class="role" id="broadcastRole" aria-pressed="false">
+      <span class="role-title"><svg><use href="#i-radio"/></svg>Broadcast</span><span class="people" id="broadcasters"></span>
+    </button>
+  </div>
+  <div class="notice" id="offline" role="status" hidden></div>
+  <div class="notice" id="broadcastNotice" hidden><span></span><button id="stopBroadcast">Stop</button></div>
+  <section id="player" class="card" aria-label="Now playing">
+    <div id="screen">
+      <div id="frame" hidden></div>
+      <div id="art"><img id="cover" alt="" src="cover.svg"></div>
+    </div>
+    <div class="details" hidden>
+      <div class="trackInfo"><a target="_blank" rel="noopener" id="title"></a><div class="subtitle" id="subtitle"></div></div>
+      <div id="credit"></div>
+    </div>
+    <div class="notice" id="playNotice" role="status" hidden><span></span><button id="join" hidden>Join playback</button></div>
+    <div class="service" id="service" hidden>
+      <a class="primary" target="_blank" rel="noopener" id="openService">Open in Spotify <svg><use href="#i-external"/></svg></a>
+      <a class="light" target="_blank" rel="noopener" href="https://support.spotify.com/us/article/jam/" id="jamInfo">How to join a Jam</a>
+    </div>
+    <div id="transport">
+      <div class="time"><span id="elapsed">0:00</span><input id="timeline" aria-label="Playback position" type="range" min="0" step=".1" value="0" max="1" disabled><span id="left">−0:00</span></div>
+      <div class="buttons">
+        <button id="previous" aria-label="Previous track" title="Previous track" disabled><svg><use href="#i-undo"/></svg><span>Previous</span></button>
+        <button id="back" class="seek" aria-label="Back 15 seconds" title="Back 15 seconds" disabled><svg><use href="#i-seek"/></svg><span>15</span></button>
+        <button id="toggle" aria-label="Play" title="Play" disabled><svg><use href="#i-play"/></svg></button>
+        <button id="forward" class="seek" title="Forward 15 seconds" aria-label="Forward 15 seconds" disabled><svg class="flip"><use href="#i-seek"/></svg><span>15</span></button>
+        <button id="next" title="Next track" aria-label="Next track" disabled><span>Next</span><svg class="flip"><use href="#i-undo"/></svg></button>
+      </div>
+    </div>
+  </section>
+  <section class="list" aria-labelledby="queueTitle">
+    <div class="heading"><h2 id="queueTitle"><svg><use href="#i-queue"/></svg>Queue</h2><span id="count" class="count">0</span>
+      <button class="flat" id="clear" disabled>Clear queue</button><button class="flat" id="undo" disabled><svg><use href="#i-undo"/></svg>Undo</button>
+    </div>
+    <div id="queue"></div>
+    <form id="addForm" class="card">
+      <svg><use href="#i-link"/></svg>
+      <div class="trackInfo">
+        <input type="text" name="link" id="link" inputmode="url" autocomplete="off" spellcheck="false" required maxlength="2048" aria-label="YouTube or Spotify link" placeholder="Paste a YouTube or Spotify link">
+        <input type="text" id="spotifyTitle" autocomplete="off" maxlength="140" aria-label="Spotify title" placeholder="Title and artist (optional)" hidden>
+      </div>
+      <button id="add" class="primary" type="submit"><svg><use href="#i-plus"/></svg><span>Add</span></button>
+    </form>
+    <p id="addError" role="alert" hidden></p>
+  </section>
+  <section class="list history" aria-labelledby="pastTitle">
+    <div class="heading"><h2 id="pastTitle"><svg><use href="#i-history"/></svg>Previously played</h2></div>
+    <div id="past"></div><button id="more" hidden>Show more</button>
+  </section>
+</main>
+<dialog id="dialog"><button id="close" class="flat" aria-label="Close"><svg><use href="#i-close"/></svg></button><div id="dialogBody"></div></dialog>
+<div id="toast" role="status" hidden></div>
+<noscript>Turn on JavaScript to use the shared player.</noscript>
+</body>
+</html>

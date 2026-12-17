@@ -2,6 +2,40 @@
   "rules": {
     ".read": false,
     ".write": false,
+    "listen": {
+      "state": {
+        ".read": true,
+        ".write": "newData.isString() && newData.val().length <= 120000 && newData.val().beginsWith('{\"current\":')"
+      },
+      "peers": {
+        ".read": true,
+        "$tab": {
+          ".write": "$tab.matches(/^[a-f0-9]{20}$/)",
+          ".validate": "newData.hasChildren(['name', 'a', 'mode', 'at'])",
+          "name": { ".validate": "newData.isString() && newData.val().length <= 20" },
+          "a": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 12" },
+          "mode": { ".validate": "newData.val() === 'play' || newData.val() === 'broadcast'" },
+          "at": { ".validate": "newData.val() === now" },
+          "$other": { ".validate": false }
+        }
+      },
+      "pair": {
+        "$id": {
+          ".read": "$id.matches(/^[a-f0-9]{32}$/)",
+          ".write": "$id.matches(/^[a-f0-9]{32}$/) && !newData.exists()",
+          "lease": {
+            ".write": "$id.matches(/^[a-f0-9]{32}$/) && newData.val() === now"
+          },
+          "update": {
+            ".write": "$id.matches(/^[a-f0-9]{32}$/) && data.parent().child('lease').isNumber() && data.parent().child('lease').val() >= now - 25000",
+            ".validate": "newData.hasChildren(['at', 'body'])",
+            "at": { ".validate": "newData.val() === now" },
+            "body": { ".validate": "newData.isString() && newData.val().length <= 1600" },
+            "$other": { ".validate": false }
+          }
+        }
+      }
+    },
     "go": {
       ".read": true,
       "current": {

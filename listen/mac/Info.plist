@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+<key>CFBundleIdentifier</key><string>io.github.alyoshalatyntsev.listen-spotify</string>
+<key>CFBundleName</key><string>Listen Broadcast</string>
+<key>CFBundleDisplayName</key><string>Listen Broadcast</string>
+<key>CFBundleExecutable</key><string>ListenBroadcast</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>1.0</string>
+<key>LSMinimumSystemVersion</key><string>13.0</string>
+<key>LSUIElement</key><true/>
+<key>NSAppleEventsUsageDescription</key><string>Read the track playing in Spotify while you have Broadcast turned on.</string>
+<key>CFBundleURLTypes</key>
+<array><dict>
+<key>CFBundleURLName</key><string>Listen Broadcast</string>
+<key>CFBundleURLSchemes</key><array><string>listen-spotify</string></array>
+</dict></array>
+</dict>
+</plist>
