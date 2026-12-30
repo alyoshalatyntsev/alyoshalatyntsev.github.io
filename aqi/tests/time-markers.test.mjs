@@ -7,10 +7,23 @@ const cutoff=Date.parse('2026-12-30T23:00:00+08:00')/3600000;
 const frame={start:cutoff-72,cutoff,end:cutoff+24,width:1100,left:40,right:1000,top:28,bottom:200};
 const x=(svg,id)=>Number(svg.match(new RegExp('data-marker="'+id+'"[^>]*><line x1="([^"]+)"'))?.[1]);
 
+test('switching between 7 and 24 hours changes the highlighted forecast without moving the time axis',()=>{
+  const range={start:cutoff-72,cutoff,end:cutoff+24};
+  for(const width of [292,362,1270]){
+    const full=forecastAxis(range,width,230);
+    const short=forecastAxis({...range,forecastEnd:cutoff+7},width,230);
+    assert.deepEqual(short.frame,full.frame);
+    assert.equal(short.labels,full.labels);
+    assert.equal(short.X(cutoff),full.X(cutoff));
+    const shaded=axis=>Number(axis.shade.match(/width="([^"]+)"/)[1]);
+    assert.ok(Math.abs(shaded(short)/shaded(full)-7/24)<1e-10);
+  }
+});
+
 test('AQI and error plots share the same time scale when either handle or the horizon moves',()=>{
   for(const width of [292,1270]){
     for(const [start,to,horizon] of [[cutoff-72,cutoff,24],[cutoff-12,cutoff,7],[cutoff-12,cutoff-11,4]]){
-      const range={start,cutoff:to,end:to+horizon};
+      const range={start,cutoff:to,end:to+24,forecastEnd:to+horizon};
       const axes=[243,195,242].map(bottom=>forecastAxis(range,width,bottom));
       for(const axis of axes){
         assert.equal(axis.X(start),axis.left);

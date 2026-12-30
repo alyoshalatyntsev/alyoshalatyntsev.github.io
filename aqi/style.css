@@ -20,6 +20,7 @@ button.icon{padding:5px;min-width:32px;min-height:32px;font-size:1.1rem}
 .tabs{gap:0;border:1px solid var(--rule);border-radius:4px;padding:2px}
 .tabs button{min-height:30px;border:0;border-radius:2px;color:var(--grey);padding:5px 11px}
 .tabs button.on{color:#143856;font-weight:600;background:#e1ebf5}
+#horizon button{font-weight:600}
 .heading{justify-content:space-between;gap:16px;flex-wrap:wrap}
 h1{margin:0;padding-top:20px;font:700 clamp(1.5rem,2.4vw,2rem)/1.15 Georgia,serif;letter-spacing:-.6px;color:var(--ink)}
 h2,h3,p{margin:0}

@@ -1,7 +1,7 @@
 import {$,state as S,stamp,finite,fmt,tabs,esc,key,color,names,path,clamp,ticks,hour,focusLines,forecastTypes,defaultLines} from './shared.js?v=20';
 import {us} from './core/model.mjs';
-import {forecastAxis,markTimes} from './forecast-axis.js?v=20';
-import {renderScores} from './accuracy.js?v=20';
+import {forecastAxis,markTimes} from './forecast-axis.js?v=22';
+import {renderScores} from './accuracy.js?v=22';
 import {pointReadout} from './point-readout.js?v=20';
 const titles={us:'US AQI',cn:'China AQI',wind:'Wind speed, m/s'};
 const overlays=['#994862','#437576','#7259a1','#80662a','#5a809e'];
@@ -9,7 +9,8 @@ let timer;
 const span=()=>S.horizon==='custom'?clamp(parseInt($('custom').value)||12,1,24):+S.horizon;
 const base=()=>S.data==='live'?S.live:S.replay;
 const firstHour=()=>S.cursor-S.duration;
-const chartRange=()=>({start:firstHour(),cutoff:S.cursor,end:S.cursor+span()});
+// Keep the full day on the axes. The horizon only trims the forecast traces.
+const chartRange=()=>({start:firstHour(),cutoff:S.cursor,end:S.cursor+24,forecastEnd:S.cursor+span()});
 function syncTimeline(){
  const {runs,city}=base(),hours=Object.keys(runs).map(Number);
  S.end=Math.max(...hours);
@@ -87,12 +88,16 @@ function build(p,{start:a,cutoff,end:b}){
  }
  return all;
 }
-function plot(p,lines,range){
+function plot(p,fullLines,range){
  const div=$('plot-'+p),width=Math.max(270,div.clientWidth);
- const {start:a,end:b}=range,H=p==='wind'?150:p==='cn'?202:250,bottom=H-7;
+ const {start:a,end:b,cutoff,forecastEnd}=range,H=p==='wind'?150:p==='cn'?202:250,bottom=H-7;
  const axis=forecastAxis(range,width,bottom),{left,right,top,narrow,X}=axis;
  const threshold={us:100,cn:50}[p];
- const max=lines.reduce((m,l)=>l.pts.reduce((v,q)=>Math.max(v,q[1]),m),threshold||3);
+ const max=fullLines.reduce((m,l)=>l.pts.reduce((v,q)=>Math.max(v,q[1]),m),threshold||3);
+ const leads=forecastEnd-cutoff;
+ const lines=forecastEnd===b?fullLines:fullLines.map(l=>l.obs?l:{
+   ...l,pts:l.pts.filter(([t])=>t<=l.issue+leads)
+ }).filter(l=>l.pts.length);
  const step=ticks(max),maxY=Math.max(step,Math.ceil(max*1.03/step)*step),Y=y=>bottom-(bottom-top)*y/maxY;
  let svg='<svg role="img" aria-label="'+titles[p]+' over time" viewBox="0 0 '+width+' '+(H+31)+'">';
  const rule=(x,y,x2,y2,stroke,dash='')=>'<path d="M'+x+' '+y+' L'+x2+' '+y2+'" stroke="'+stroke+'" stroke-dasharray="'+dash+'"/>';
@@ -105,7 +110,7 @@ function plot(p,lines,range){
  if(threshold){
    svg+=rule(left,Y(threshold),right,Y(threshold),'#c94752','5 3')+text(left+4,Y(threshold)-5,(narrow?'':p==='us'?'US ':'China ')+'AQI '+threshold,'start','guide label','#bb374a');
  }
- const labels=[];
+ const labels=[],labelX=X(forecastEnd);
  const order=l=>l.obs?3:l.latest?(l.k==='net'?2:1):0;
  const ordered=[...lines].sort((a,b)=>order(a)-order(b));
  for(const l of ordered){
@@ -123,11 +128,11 @@ function plot(p,lines,range){
    if(!l.obs||l.pts.length===1)svg+='<circle cx="'+X(u)+'" cy="'+Y(v)+'" r="'+(prominent?3.3:2.1)+'" fill="'+l.ink+'" stroke="#fff" stroke-width=".8"/>';
    for(let i=1;i<l.pts.length;i++)if(l.pts[i][0]-l.pts[i-1][0]>1)svg+='<circle cx="'+X(l.pts[i][0])+'" cy="'+Y(l.pts[i][1])+'" r="2" fill="'+l.ink+'"/>';
    if(l.obs||l.latest)svg+='<circle cx="'+X(end[0])+'" cy="'+Y(end[1])+'" r="3" fill="'+l.ink+'" stroke="white"/>';
-   if(!narrow&&l.latest&&end[0]>=b-1&&!l.legacy)labels.push({l,y:Y(end[1]),name:l.k==='w100'?'100 m':l.k==='w10'?'10 m':l.label,ink:l.ink});
+   if(!narrow&&l.latest&&end[0]>=forecastEnd-1&&!l.legacy)labels.push({l,y:Y(end[1]),name:l.k==='w100'?'100 m':l.k==='w10'?'10 m':l.label,ink:l.ink});
    svg+='</g>';
  }
  labels.sort((a,b)=>a.y-b.y);let prev=top-18;
- labels.forEach((v,i)=>{const y=Math.min(bottom+2-16*(labels.length-i-1),Math.max(v.y,prev+16));prev=y;svg+='<g class="endLabel" data-series="'+v.l.k+'" data-line="'+v.l.id+'">'+rule(right+2,v.y,right+9,y,v.ink)+text(right+12,y+4,v.name,'start','label',v.ink)+'</g>'});
+ labels.forEach((v,i)=>{const y=Math.min(bottom+2-16*(labels.length-i-1),Math.max(v.y,prev+16));prev=y;svg+='<g class="endLabel" data-series="'+v.l.k+'" data-line="'+v.l.id+'">'+rule(labelX+2,v.y,labelX+9,y,v.ink)+text(labelX+12,y+4,v.name,'start','label',v.ink)+'</g>'});
  svg+='<g class="cursor"></g></svg>';
  div.innerHTML=svg;
  markTimes(div,axis);

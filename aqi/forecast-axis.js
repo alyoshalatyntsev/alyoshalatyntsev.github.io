@@ -2,12 +2,12 @@ import {day,clock,clamp} from './shared.js?v=20';
 import {trackTimeMarkers} from './core/time-markers.mjs';
 
 // Every plot controlled by the two handles uses this same Beijing time scale.
-export function forecastAxis({start,cutoff,end},width,bottom){
+export function forecastAxis({start,cutoff,end,forecastEnd=end},width,bottom){
   const narrow=width<620,left=narrow?32:42,right=width-(narrow?13:105),top=28;
   const X=t=>left+(right-left)*(t-start)/(end-start);
   const minStep=(narrow?60:76)*(end-start)/(right-left);
   const interval=[1,2,3,4,6,8,12,24].find(i=>i>=minStep)??24*Math.ceil(minStep/24);
-  const shade='<rect x="'+X(cutoff)+'" y="'+top+'" width="'+(right-X(cutoff))+'" height="'+(bottom-top)+'" fill="#f3f8fa"/>';
+  const shade='<rect x="'+X(cutoff)+'" y="'+top+'" width="'+(X(forecastEnd)-X(cutoff))+'" height="'+(bottom-top)+'" fill="#f3f8fa"/>';
   let labels='<g class="time-axis">';
   for(let t=start;t<=end;t++){
     if((t+8)%interval!==0)continue;
