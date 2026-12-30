@@ -131,7 +131,14 @@ export function renderChart(){
  if(S.data==='live')panels.push('wind');
  $('charts').innerHTML=panels.map(p=>{
    const lines=build(p);display.push([p,lines]);
-   const seen=new Set(),legend=lines.filter(l=>!seen.has(l.k)&&seen.add(l.k)).map(l=>key(l.k,l.label,l.ink,l.dash)).join('');
+   const seen=new Set(),legend=lines.filter(l=>!seen.has(l.k)&&seen.add(l.k)).map(l=>{
+     let label=l.label;
+     if(S.data==='live'&&S.cursor===S.end&&l.issue===S.cursor&&['net','tianqi'].includes(l.k)){
+       const next=l.pts.find(([t])=>t>Date.now()/hour&&t>l.issue);
+       if(next)label+=' forecast · '+fmt(next[1],0)+' at '+clock(next[0]);
+     }
+     return key(l.k,label,l.ink,l.dash);
+   }).join('');
    return '<div class="graph"><div class="graphhead"><h2>'+titles[p]+'</h2><div class="legend">'+legend+'</div></div><div class="plot" tabindex="0" aria-label="Inspect time series with the left and right keys" id="plot-'+p+'"></div></div>';
  }).join('');
  for(const [p,lines] of display){if(lines.length)plot(p,lines);else $('plot-'+p).innerHTML='<p class="empty">No readings in this window. Change the time or the lines shown.</p>'}
@@ -148,6 +155,7 @@ function lineOptions(){
  $('stationOptions').innerHTML=S.data==='replay'?'Station overlays are available in Recent.':Object.entries(S.places).filter(([id,p])=>(id+' '+p[0]).toLowerCase().includes(q)&&S.points.has(id)).sort(([k],[j])=>Number(S.stations.has(j))-Number(S.stations.has(k))).map(([id,p])=>'<label><input type="checkbox" data-site="'+esc(id)+'" '+(S.stations.has(id)?'checked':'')+'>'+esc(p[0])+' <small>'+esc(id)+'</small></label>').join('');
 }
 export function setupCharts(){
+ S.stride=+$('stride').value;
  for(const id of ['panel','horizon','dataset'])$(id).onclick=async e=>{
    const v=e.target.dataset.v;if(!v)return;stop();
    if(id==='dataset'){
@@ -164,7 +172,7 @@ export function setupCharts(){
  };
  $('custom').onchange=()=>{$('custom').value=span();change()};
  $('cursor').oninput=e=>{stop();S.cursor=+e.target.value;change()};
- $('latest').onclick=()=>{stop();S.cursor=null;change()};
+ $('latest').onclick=()=>{stop();if(S.new?.latest)S.data='live';S.cursor=null;change()};
  $('play').onclick=()=>{
    if(timer)return stop();if(S.cursor>=S.end)S.cursor=Math.max(S.start,S.end-72);
    $('play').textContent='Ⅱ';$('play').ariaLabel='Pause';
@@ -178,7 +186,7 @@ export function setupCharts(){
    if(!site&&!name)return;
    if(e.target.checked)set.add(site||name);else set.delete(site||name);change();
  };
- $('reset').onclick=()=>{stop();S.cursor=null;S.panel='both';S.horizon='24';S.selected=new Set(['net','transport','iqair','astra2','caiyun','tianqi','w10','w100']);S.stations.clear();$('duration').value=S.duration=72;$('stride').value=S.stride=3;change()};
+ $('reset').onclick=()=>{stop();if(S.new?.latest)S.data='live';S.cursor=null;S.panel='both';S.horizon='24';S.selected=new Set(['net','transport','iqair','astra2','caiyun','tianqi','w10','w100']);S.stations.clear();$('duration').value=S.duration=72;$('stride').value=S.stride=1;change()};
  $('chartCsv').onclick=()=>csv('Beijing-forecasts',[['panel','series','issue_BJT','target_BJT','value','kind'],...display.flatMap(([p,lines])=>lines.flatMap(l=>l.pts.map(([t,v])=>[p,l.label,l.obs?'':iso(l.at/hour),iso(t),v,l.obs?(l.k==='analysis'?'analysis':'observed'):S.data==='replay'&&['net','transport','flat'].includes(l.k)?'replay':'forecast'])))]);
 }
 

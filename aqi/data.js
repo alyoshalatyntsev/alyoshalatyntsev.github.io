@@ -1,39 +1,83 @@
-// Only public, read-only endpoints are used here. Concurrent updates to the
-// data branch can reach different CDN locations a few minutes apart.
-const repo = 'alyoshalatyntsev/alyoshalatyntsev.github.io';
-const raw = 'https://raw.githubusercontent.com/'+repo+'/aqi-data/';
-const api = 'https://api.github.com/repos/'+repo+'/contents/';
+// Public, read-only endpoints. The rolling index already contains every
+// predicted value. A large, separately cached map file must never gate it.
+const repo='alyoshalatyntsev/alyoshalatyntsev.github.io';
+const raw='https://raw.githubusercontent.com/'+repo+'/aqi-data/';
+const api='https://api.github.com/repos/'+repo+'/contents/';
+const mirror='https://cdn.jsdelivr.net/gh/'+repo+'@aqi-data/';
+const hour=3600000, cacheKey='beijing-aqi-board-v1';
+const complete=fc=>fc?.net?.length===25&&fc.net.every(Number.isFinite);
+const validBoard=b=>Number.isInteger(b?.h)&&b.latest===b.h&&complete(b.runs?.[b.h]?.fc)&&
+  Number.isFinite(b.runs[b.h].at)&&Math.floor(b.runs[b.h].at/hour)===b.h&&!!b.lines&&!!b.city;
+const validIssue=(s,h)=>s?.h===h&&complete(s.fc)&&Math.floor(s.at/hour)===h&&!!s.history&&!!s.grid;
 
+async function request(url,headers,valid,refresh=false,timeout=6000){
+  const response=await fetch(url,{headers,cache:refresh?'no-store':'default',
+    credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(timeout)});
+  if(!response.ok)throw Error('HTTP '+response.status);
+  const value=await response.json();
+  if(!valid(value))throw Error('Unexpected forecast data');
+  return value;
+}
 async function read(path, valid, version='') {
-  const endpoints = [
-    [raw+path+(version?'?v='+version:''), {}],
-    [api+path+'?ref=aqi-data', {Accept:'application/vnd.github.raw+json'}]
-  ];
-  for (const [url, headers] of endpoints) {
-    try {
-      const response = await fetch(url, {
-        headers, cache:version?'no-store':'default', credentials:'omit',
-        signal:AbortSignal.timeout(12000)
-      });
-      if (!response.ok) continue;
-      const value = await response.json();
-      if (valid(value)) return value;
-    } catch { /* Retry through the other GitHub host. */ }
+  const timeout=path==='status.json'?2500:6000;
+  try{
+    return await request(raw+path+(version?'?v='+version:''),{},valid,!!version,timeout);
+  }catch{
+    return request(api+path+'?ref=aqi-data',{Accept:'application/vnd.github.raw+json'},valid,!!version,timeout);
   }
-  throw Error('Could not load '+path);
+}
+export async function readIssue(h){
+  if(!Number.isInteger(h))throw Error('Invalid issue hour');
+  return read('issues/'+h+'.json',s=>validIssue(s,h));
 }
 
-export async function readIssue(h) {
-  if (!Number.isInteger(h)) throw Error('Invalid issue hour');
-  return read('issues/'+h+'.json', r=>r.h===h && r.fc.net.length===25 && r.fc.net.every(Number.isFinite));
+function lastGood(now){
+  try{
+    const b=JSON.parse(localStorage.getItem(cacheKey));
+    if(validBoard(b)&&b.h<=now&&b.h+24>now)return b;
+  }catch{ /* Storage can be disabled or cleared. */ }
+}
+function remember(b){
+  try{localStorage.setItem(cacheKey,JSON.stringify(b))}catch{ /* Private mode or quota. */ }
 }
 
-export async function latest(previous) {
-  // Avoid re-downloading the 45-day history on every five-minute check.
-  const status = await read('status.json', v=>Number.isInteger(v.last), Math.floor(Date.now()/300000));
-  if (previous?.h >= status.last) return {board:previous, status};
-  const board = await read('board.json', b=>b.latest===b.h && b.h>=status.last && b.runs[b.h].fc.net.length===25, status.last);
-  const issue = await readIssue(board.h);
-  if (issue.at !== board.runs[board.h].at) throw Error('Inconsistent forecast index');
-  return {board, status, issue};
+// Only try the public CDN for uniquely named, immutable hourly files. An
+// aggressively cached status.json or board.json could be many hours old.
+async function recover(cached,status,now){
+  const last=status?.last??now;
+  for(const h of [last,last-1]){
+    if(h<=cached?.h||h>now||h+24<=now)break;
+    try{
+      const path='issues/'+h+'.json';
+      const issue=await request(mirror+path,{},s=>validIssue(s,h));
+      const {merge}=await import('./core/archive.mjs');
+      const board=merge(cached,issue);
+      if(!validBoard(board))continue;
+      board.recovered=true;
+      remember(board);
+      return {board,status,issue,backup:'mirror'};
+    }catch{ /* The current hour may not have been published yet. */ }
+  }
+  if(cached?.h+24>now)return {board:cached,status,backup:'saved'};
+  throw Error('No current forecasts available');
+}
+
+export async function latest(previous){
+  const now=Math.floor(Date.now()/hour),version=Math.floor(Date.now()/300000);
+  const cached=previous?.latest?previous:lastGood(now);
+  const first=!previous?.latest;
+  const [status,candidate]=await Promise.all([
+    read('status.json',v=>Number.isInteger(v.last),version).catch(()=>null),
+    first?read('board.json',validBoard,version).catch(()=>null):null
+  ]);
+  if(status&&previous?.latest>=status.last&&!previous.recovered)return {board:previous,status};
+  if(first&&!candidate)return recover(cached,status,now);
+  try{
+    const low=Math.max(status?.last??0,cached?.h??0);
+    const board=candidate?.h>=low?candidate:await read('board.json',b=>validBoard(b)&&b.h>=low,status?.last??version);
+    remember(board);
+    return {board,status};
+  }catch{
+    return recover(cached,status,now);
+  }
 }
