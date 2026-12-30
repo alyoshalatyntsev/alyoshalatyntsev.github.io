@@ -1,11 +1,10 @@
-import {$,state as S,fmt,stamp,day,clock,esc,hour,get,options} from './shared.js?v=17';
+import {$,state as S,fmt,stamp,day,clock,esc,hour,get,options} from './shared.js?v=19';
 import {HIDDEN,SECOND,readout,us} from './core/model.mjs';
 import {PLACES} from './core/places.mjs';
 import {latest,readIssue} from './data.js?v=12';
-import {setupCharts,renderChart,lineOptions} from './charts.js?v=18';
-import {initScores,renderScores} from './accuracy.js?v=17';
-import {issueCharts} from './timelines.js?v=17';
-import {renderAtlas} from './maps.js?v=17';
+import {setupCharts,renderChart,lineOptions} from './charts.js?v=19';
+import {issueCharts} from './timelines.js?v=19';
+import {renderAtlas} from './maps.js?v=19';
 let rawURL,displayHour;
 S.places=PLACES;
 function notify(msg){$('notice').hidden=!msg;$('notice').textContent=msg}
@@ -118,8 +117,6 @@ async function refresh(){
      if(!match)notify('The forecast is available. The detailed map file could not be loaded.');
    }
    $('dataset').querySelector('[data-v="replay"]').disabled=!archive;
-   $('accuracy').hidden=!archive&&!S.new.latest;
-   renderScores();
    $('atlas').hidden=!S.snapshot||!outlines;
    $('network').hidden=!S.snapshot;
    $('model').hidden=!S.new.latest;
@@ -141,7 +138,7 @@ async function refresh(){
  }finally{$('reload').disabled=false;$('saved').disabled=false}
 }
 
-setupCharts();initScores();
+setupCharts();
 $('explainHour').oninput=explain;
 $('reload').onclick=refresh;
 $('saved').onchange=async e=>{
@@ -159,7 +156,7 @@ $('saved').onchange=async e=>{
 let timer;
 window.addEventListener('resize',()=>{
  clearTimeout(timer);
- timer=setTimeout(()=>{renderChart();renderScores();if(S.snapshot)issueCharts()},110);
+ timer=setTimeout(()=>{renderChart();if(S.snapshot)issueCharts()},110);
 });
 function poll(){
  if(!document.hidden&&(!S.fresh||(S.data==='live'&&S.cursor===S.end)))refresh();

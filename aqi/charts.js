@@ -1,14 +1,15 @@
-import {$,state as S,day,clock,stamp,finite,fmt,tabs,esc,key,color,names,path,clamp,ticks,hour,focusLines,forecastTypes,defaultLines} from './shared.js?v=17';
+import {$,state as S,stamp,finite,fmt,tabs,esc,key,color,names,path,clamp,ticks,hour,focusLines,forecastTypes,defaultLines} from './shared.js?v=19';
 import {us} from './core/model.mjs';
-import {trackTimeMarkers} from './core/time-markers.mjs';
-import {pointReadout} from './point-readout.js?v=17';
-const drawTimeMarkers=trackTimeMarkers();
+import {forecastAxis,markTimes} from './forecast-axis.js';
+import {renderScores} from './accuracy.js?v=19';
+import {pointReadout} from './point-readout.js?v=19';
 const titles={us:'US AQI',cn:'China AQI',wind:'Wind speed, m/s'};
 const overlays=['#994862','#437576','#7259a1','#80662a','#5a809e'];
 let timer;
 const span=()=>S.horizon==='custom'?clamp(parseInt($('custom').value)||12,1,24):+S.horizon;
 const base=()=>S.data==='live'?S.live:S.replay;
 const firstHour=()=>S.cursor-S.duration;
+const chartRange=()=>({start:firstHour(),cutoff:S.cursor,end:S.cursor+span()});
 function syncTimeline(){
  const {runs,city}=base(),hours=Object.keys(runs).map(Number);
  S.end=Math.max(...hours);
@@ -58,8 +59,8 @@ function handle(id,move){
  };
  input.ontouchend=input.ontouchcancel=()=>{input.ontouchmove=null};
 }
-function build(p){
- const {city,runs,lines}=base(),a=firstHour(),b=S.cursor+span(),all=[];
+function build(p,{start:a,cutoff,end:b}){
+ const {city,runs,lines}=base(),all=[];
  function obs(k,fn,label=names(k),ink=color(k),dash=false){
    const pts=[];for(let t=a;t<=b;t++){let y=fn(t);if(finite(y))pts.push([t,y])}
    if(pts.length)all.push({id:k,k,label,ink,pts,obs:true,dash});
@@ -71,14 +72,14 @@ function build(p){
    let i=0;
    for(const id of S.stations){obs(id,t=>p==='us'?us(lines?.[t]?.[id]?.[0]):lines?.[t]?.[id]?.[1],S.places[id][0],overlays[i++%overlays.length],true)}
  }
- const samples=Object.keys(runs).map(Number).filter(t=>t>=a&&t<=S.cursor).sort((a,b)=>b-a);
+ const samples=Object.keys(runs).map(Number).filter(t=>t>=a&&t<=cutoff).sort((a,b)=>b-a);
  for(const k of forecastTypes[p]){
    if(!S.selected.has(k))continue;
    let last=Infinity;
    for(const t of samples){
      const r=runs[t],v=r.fc[k];
      if(!v||last-t<S.stride)continue;
-     const pts=v.slice(0,span()+1).map((y,i)=>[t+i,y]).filter(q=>finite(q[1]));
+     const pts=v.slice(0,b-cutoff+1).map((y,i)=>[t+i,y]).filter(q=>finite(q[1]));
      if(pts.length<2)continue;
      all.push({id:k+'-'+t,k,label:names(k),ink:color(k),pts,issue:t,at:k==='iqair'?r.iqairAt??r.at:r.at,latest:last===Infinity,legacy:r.mode==='archive'});
      last=t;
@@ -86,32 +87,24 @@ function build(p){
  }
  return all;
 }
-function plot(p,lines){
- const div=$('plot-'+p),width=Math.max(270,div.clientWidth),narrow=width<620;
- const a=firstHour(),b=S.cursor+span(),top=28,H=p==='wind'?150:p==='cn'?202:250;
- const left=narrow?32:42,right=width-(narrow?13:105),bottom=H-7;
- const X=t=>left+(right-left)*(t-a)/(b-a);
+function plot(p,lines,range){
+ const div=$('plot-'+p),width=Math.max(270,div.clientWidth);
+ const {start:a,end:b}=range,H=p==='wind'?150:p==='cn'?202:250,bottom=H-7;
+ const axis=forecastAxis(range,width,bottom),{left,right,top,narrow,X}=axis;
  const threshold={us:100,cn:50}[p];
  const max=lines.reduce((m,l)=>l.pts.reduce((v,q)=>Math.max(v,q[1]),m),threshold||3);
  const step=ticks(max),maxY=Math.max(step,Math.ceil(max*1.03/step)*step),Y=y=>bottom-(bottom-top)*y/maxY;
  let svg='<svg role="img" aria-label="'+titles[p]+' over time" viewBox="0 0 '+width+' '+(H+31)+'">';
  const rule=(x,y,x2,y2,stroke,dash='')=>'<path d="M'+x+' '+y+' L'+x2+' '+y2+'" stroke="'+stroke+'" stroke-dasharray="'+dash+'"/>';
  const text=(x,y,txt,anchor='start',cls='',fill='')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'" class="'+cls+'" '+(fill?'style="fill:'+fill+'"':'')+'>'+esc(txt)+'</text>';
- svg+='<rect x="'+X(S.cursor)+'" y="'+top+'" width="'+(right-X(S.cursor))+'" height="'+(bottom-top)+'" fill="#f3f8fa"/>';
+ svg+=axis.shade;
  for(let v=0;v<=maxY+.0001;v+=step){
    svg+=rule(left,Y(v),right,Y(v),v?'#d9e0e5':'#82909a',v?'3 3':'')+text(left-7,Y(v)+4,fmt(v,2),'end');
  }
- const minStep=(narrow?60:76)*(b-a)/(right-left);
- const interval=[1,2,3,4,6,8,12,24].find(i=>i>=minStep)??24*Math.ceil(minStep/24);
- for(let t=a;t<=b;t++){
-   if((t+8)%interval!==0)continue;
-   const isDay=(t+8)%24===0;
-   svg+=rule(X(t),bottom,X(t),bottom+5,'#8e9ba4')+text(clamp(X(t),left,right-12),bottom+22,isDay?day(t):clock(t),'middle',isDay?'label':'');
- }
+ svg+=axis.labels;
  if(threshold){
    svg+=rule(left,Y(threshold),right,Y(threshold),'#c94752','5 3')+text(left+4,Y(threshold)-5,(narrow?'':p==='us'?'US ':'China ')+'AQI '+threshold,'start','guide label','#bb374a');
  }
- svg+='<g class="time-markers"></g>';
  const labels=[];
  const order=l=>l.obs?3:l.latest?(l.k==='net'?2:1):0;
  const ordered=[...lines].sort((a,b)=>order(a)-order(b));
@@ -137,10 +130,10 @@ function plot(p,lines){
  labels.forEach((v,i)=>{const y=Math.min(bottom+2-16*(labels.length-i-1),Math.max(v.y,prev+16));prev=y;svg+='<g class="endLabel" data-series="'+v.l.k+'" data-line="'+v.l.id+'">'+rule(right+2,v.y,right+9,y,v.ink)+text(right+12,y+4,v.name,'start','label',v.ink)+'</g>'});
  svg+='<g class="cursor"></g></svg>';
  div.innerHTML=svg;
- drawTimeMarkers(div.querySelector('.time-markers'),{start:a,cutoff:S.cursor,end:b,left,right,top,bottom,width});
+ markTimes(div,axis);
  const plot=div.querySelector('svg'),readout=pointReadout(div),cur=div.querySelector('.cursor');
  const select=focusLines(div,div.parentNode.querySelector('.legend'));
- let focusHour=S.cursor;
+ let focusHour=range.cutoff;
  function show(t,y,hit){
    focusHour=t;
    const found=[];
@@ -186,24 +179,26 @@ function plot(p,lines){
  div.onblur=clear;
  div.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();show(clamp(focusHour+(e.key==='ArrowRight'?1:-1),a,b),null)}else if(e.key==='Escape'){clear();select()}};
 }
-function renderPanels(host,panels){
+function renderPanels(host,panels,range){
  host.hidden=!panels.length;
- const display=panels.map(p=>[p,build(p)]);
+ const display=panels.map(p=>[p,build(p,range)]);
  host.innerHTML=display.map(([p,lines])=>{
    const seen=new Set(),legend=lines.filter(l=>!seen.has(l.k)&&seen.add(l.k)).map(l=>{
      return '<button data-series="'+l.k+'" aria-pressed="false">'+key(l.k,l.label,l.ink,l.dash)+'</button>';
    }).join('');
    return '<div class="graph"><div class="graphhead"><h2>'+titles[p]+'</h2><div class="legend switches">'+legend+'</div></div><div class="plot" tabindex="0" aria-label="Inspect time series with the left and right keys" id="plot-'+p+'"></div></div>';
  }).join('');
- for(const [p,lines] of display){if(lines.length)plot(p,lines);else $('plot-'+p).innerHTML='<p class="empty">No readings in this window. Change the time or the lines shown.</p>'}
+ for(const [p,lines] of display){if(lines.length)plot(p,lines,range);else $('plot-'+p).innerHTML='<p class="empty">No readings in this window. Change the time or the lines shown.</p>'}
 }
 export function renderChart(){
  if($('forecast').hidden||!base())return;
  for(const [id,v] of [['panel',S.panel],['dataset',S.data],['horizon',S.horizon]])tabs(id,v);
  $('customWrap').hidden=S.horizon!=='custom';
  syncTimeline();
- renderPanels($('charts'),S.panel==='both'?['us','cn']:[S.panel]);
- renderPanels($('windSpeed'),S.data==='live'?['wind']:[]);
+ const range=chartRange();
+ renderPanels($('charts'),S.panel==='both'?['us','cn']:[S.panel],range);
+ renderPanels($('windSpeed'),S.data==='live'?['wind']:[],range);
+ renderScores(base(),range);
  $('chartNote').textContent=S.data==='live'
    ?'Select a line or its name to highlight it. Select again to clear.'
    :'The shaded interval follows the cutoff. Astra 3 and Upwind use archived inputs.';
@@ -228,6 +223,11 @@ function stationOptions(){
 }
 export function setupCharts(){
  S.stride=+$('stride').value;
+ $('errorPeriod').onclick=e=>{
+   if(!e.target.dataset.v)return;
+   S.period=e.target.dataset.v;
+   renderScores(base(),chartRange());
+ };
  for(const id of ['panel','horizon','dataset'])$(id).onclick=async e=>{
    const v=e.target.dataset.v;if(!v)return;stop();
    if(id==='dataset'){

@@ -1,11 +1,11 @@
-import {$,state as S,day,clock,stamp,finite,fmt,esc,key,color,names,path,clamp,ticks,focusLines,hour,forecastTypes} from './shared.js?v=17';
+import {$,state as S,day,clock,stamp,finite,fmt,esc,key,color,names,path,clamp,ticks,focusLines,hour,forecastTypes} from './shared.js?v=19';
 import {drivers,failedFeeds} from './core/graphics.mjs';
 import {penalties,weekly} from './core/errors.mjs?v=10';
-import {pointReadout} from './point-readout.js?v=17';
+import {forecastAxis,markTimes} from './forecast-axis.js';
+import {pointReadout} from './point-readout.js?v=19';
 
 const hidden=new Set(['cams','transport','tianqi','caiyun'].map(id=>'performance-'+id));
 const values=row=>Object.entries(row).filter(([,v])=>finite(v)).map(([t,v])=>[+t,v]);
-const endOf=series=>Math.max(...series.map(s=>s.points.at(-1)?.[0]??-Infinity));
 function legend(group,series,draw){
   const host=$(group+'Keys');
   // A replay-only selection must not leave the live chart empty.
@@ -26,26 +26,42 @@ function legend(group,series,draw){
   draw();
 }
 
-function timeline(id,group,series,start,end,baseline,empty,short=false){
+function timeline(id,group,series,range,baseline,empty,short=false){
   const el=$(id),label=el.getAttribute('aria-label');
-  const data=series.filter(s=>!hidden.has(group+'-'+s.id)).map(s=>({...s,points:s.points.filter(([h])=>h>=start&&h<=end)}));
+  const {start,end,cutoff}=range,last=cutoff??end;
+  const data=series.filter(s=>!hidden.has(group+'-'+s.id)).map(s=>({...s,points:s.points.filter(([h])=>h>=start&&h<=last)}));
   const all=data.flatMap(s=>s.points.map(p=>p[1]));
-  if(!all.length){el.innerHTML='<p class="note">'+esc(empty)+'</p>';el.onblur=el.onpointerleave=el.onkeydown=null;el.removeAttribute('tabindex');return}
+  const w=Math.max(270,el.clientWidth),h=short?150:w<620?222:275,b=h-33;
+  const axis=finite(cutoff)?forecastAxis(range,w,b):null;
+  let svg='<svg role="img" aria-label="'+esc(label)+'" viewBox="0 0 '+w+' '+h+'">'+(axis?.shade??'');
+  if(!all.length){
+    // Keep the time scale stable while dragging through gaps in coverage.
+    if(axis){
+      el.innerHTML=svg+axis.labels+'</svg><p class="empty"><span>'+esc(empty)+'</span></p>';
+      markTimes(el,axis);
+      pointReadout(el);
+    }else el.innerHTML='<p class="note">'+esc(empty)+'</p>';
+    el.onblur=el.onpointerleave=el.onkeydown=null;
+    el.removeAttribute('tabindex');
+    return;
+  }
   const max=Math.max(baseline,1,...all),step=short?Math.max(1,Math.ceil(max/3)):ticks(max);
-  const w=Math.max(270,el.clientWidth),h=short?150:w<620?222:275,left=max>=1000?52:36,right=w-26,b=h-33;
+  const left=axis?.left??(max>=1000?52:36),right=axis?.right??w-26,top=axis?.top??16;
   const ceiling=Math.ceil(max/step)*step;
-  const X=t=>left+(right-left)*(t-start)/(end-start),Y=y=>b-(b-16)*y/ceiling;
+  const X=axis?.X??(t=>left+(right-left)*(t-start)/(end-start)),Y=y=>b-(b-top)*y/ceiling;
   const text=(x,y,t,align='middle')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+align+'">'+t+'</text>';
-  let svg='<svg role="img" aria-label="'+esc(label)+'" viewBox="0 0 '+w+' '+h+'">';
   for(let i=0;i*step<=ceiling+.0001;i++){
     const v=i*step;
     svg+='<path d="M'+left+' '+Y(v)+'H'+right+'" stroke="'+(i?'#dce4e9':'#8798a4')+'" stroke-dasharray="3 3"/>';
     if(!baseline||Math.abs(Y(v)-Y(baseline))>14)svg+=text(left-7,Y(v)+4,fmt(v,2),'end');
   }
   if(baseline)svg+='<path d="M'+left+' '+Y(baseline)+'H'+right+'" stroke="#8c959b" stroke-dasharray="6 4"/>'+text(left-7,Y(baseline)+4,baseline,'end');
-  const every=[1,2,3,4,6,12,24,48,72,96,120,168].find(n=>n*(right-left)/(end-start)>62)||168;
-  for(let t=start;t<=end;t++)if((t+8)%every===0){
-    svg+=text(X(t),b+22,(t+8)%24===0?day(t):clock(t));
+  if(axis)svg+=axis.labels;
+  else{
+    const every=[1,2,3,4,6,12,24,48,72,96,120,168].find(n=>n*(right-left)/(end-start)>62)||168;
+    for(let t=start;t<=end;t++)if((t+8)%every===0){
+      svg+=text(X(t),b+22,(t+8)%24===0?day(t):clock(t));
+    }
   }
   const lookup=new Map();
   for(const s of data){
@@ -61,6 +77,7 @@ function timeline(id,group,series,start,end,baseline,empty,short=false){
     svg+='</g>';
   }
   el.innerHTML=svg+'<g class="cross"></g></svg>';
+  if(axis)markTimes(el,axis);
   el.tabIndex=0;
   const plot=el.firstElementChild,readout=pointReadout(el),cross=el.querySelector('.cross');
   const select=focusLines(el,$(group+'Keys'));
@@ -73,7 +90,7 @@ function timeline(id,group,series,start,end,baseline,empty,short=false){
     }
     select(id);
   };
-  let focusHour=end;
+  let focusHour=last;
   function clear(){readout.clear();cross.replaceChildren()}
   function show(t,y,hit){
     focusHour=t;
@@ -81,7 +98,7 @@ function timeline(id,group,series,start,end,baseline,empty,short=false){
     const distance=([s,v])=>s.id===hit?-1:Math.abs(Y(v)-y);
     if(y!=null)rows.sort((a,b)=>distance(a)-distance(b));
     const first=rows[0];
-    cross.innerHTML='<path d="M'+X(t)+' 12V'+b+'" stroke="#718890" stroke-dasharray="3 3"/>'+
+    cross.innerHTML='<path d="M'+X(t)+' '+top+'V'+b+'" stroke="#718890" stroke-dasharray="3 3"/>'+
       (first?'<circle cx="'+X(t)+'" cy="'+Y(first[1])+'" r="4" fill="'+first[0].ink+'" stroke="white" stroke-width="1.5"/>':'');
     readout.show(t,rows.map(([s,v])=>({ink:s.ink,label:s.name,value:fmt(v,2)})));
   }
@@ -101,7 +118,7 @@ function timeline(id,group,series,start,end,baseline,empty,short=false){
 }
 
 const comparisons=new WeakMap();
-export function performanceChart(board,averaged){
+export function performanceChart(board,averaged,range){
   if(!comparisons.has(board)){
     const models=[...forecastTypes.us,...forecastTypes.cn];
     const lines=models.map(id=>{
@@ -112,10 +129,8 @@ export function performanceChart(board,averaged){
   }
   const series=comparisons.get(board);
   const lines=averaged?series.filter(s=>s.week.length).map(s=>({...s,points:s.week})):series;
-  const last=endOf(lines),first=Math.min(...lines.map(s=>s.points[0][0]));
-  const empty=averaged?'A seven-day average needs a full week with at least 126 matched hours.':'Waiting for the first matching observation.';
-  legend('performance',lines,()=>timeline('errorPlot','performance',lines,
-    Math.min(last-3,Math.max(first,last-(averaged?168:120))),last,1,empty));
+  const empty=averaged?'The 7-day average needs 126 matched hours in a full week.':'No matched forecasts in this interval.';
+  legend('performance',lines,()=>timeline('errorPlot','performance',lines,range,1,empty));
 }
 
 const factors=[
@@ -149,12 +164,13 @@ export function issueCharts(){
   }
   errors[end]=failedFeeds(s.status);
   const lines=series(rows,factors,end,true),counts=series(errors,feeds,end,false).filter(s=>s.points.some(([,v])=>v>0));
-  legend('factors',lines,()=>timeline('driverPlot','factors',lines,Math.min(end-3,Math.max(end-167,Math.min(...lines.map(l=>l.points[0][0])))),end,100,'No measurements for this issue.'));
+  const start=Math.min(end-3,Math.max(end-167,Math.min(...lines.map(l=>l.points[0][0]))));
+  legend('factors',lines,()=>timeline('driverPlot','factors',lines,{start,end},100,'No measurements for this issue.'));
   const results=Object.values(s.status),failed=results.filter(v=>!v.ok).length;
   const n=Object.keys(errors).length;
   $('failureTime').textContent=stamp(s.at/hour);
   $('failureSummary').textContent=failed+' of '+results.length+' requests failed in this run.'+
     (!counts.length&&n>1?' No failures in the last '+n+' saved runs.':'');
   $('failurePlot').hidden=$('failuresKeys').hidden=!counts.length;
-  if(counts.length)legend('failures',counts,()=>timeline('failurePlot','failures',counts,Math.min(end-3,+Object.keys(errors)[0]),end,0,'No saved collection results.',true));
+  if(counts.length)legend('failures',counts,()=>timeline('failurePlot','failures',counts,{start:Math.min(end-3,+Object.keys(errors)[0]),end},0,'No saved collection results.',true));
 }

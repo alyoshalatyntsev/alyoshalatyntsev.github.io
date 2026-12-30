@@ -1,10 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {timeMarkers} from '../core/time-markers.mjs';
+import {forecastAxis} from '../forecast-axis.js';
 
 const cutoff=Date.parse('2026-12-30T23:00:00+08:00')/3600000;
 const frame={start:cutoff-72,cutoff,end:cutoff+24,width:1100,left:40,right:1000,top:28,bottom:200};
 const x=(svg,id)=>Number(svg.match(new RegExp('data-marker="'+id+'"[^>]*><line x1="([^"]+)"'))?.[1]);
+
+test('AQI and error plots share the same time scale when either handle or the horizon moves',()=>{
+  for(const width of [292,1270]){
+    for(const [start,to,horizon] of [[cutoff-72,cutoff,24],[cutoff-12,cutoff,7],[cutoff-12,cutoff-11,4]]){
+      const range={start,cutoff:to,end:to+horizon};
+      const axes=[243,195,242].map(bottom=>forecastAxis(range,width,bottom));
+      for(const axis of axes){
+        assert.equal(axis.X(start),axis.left);
+        assert.equal(axis.X(range.end),axis.right);
+        assert.equal(axis.X(to),axes[0].X(to));
+        assert.equal(x(timeMarkers(axis.frame,to+1),'cutoff'),axis.X(to));
+        assert.equal(x(timeMarkers(axis.frame,to+1),'now'),axis.X(to+1));
+        assert.equal(axis.labels.replace(/y="\d+"| \d+v5/g,''),axes[0].labels.replace(/y="\d+"| \d+v5/g,''));
+      }
+    }
+  }
+});
 
 test('the cutoff stays on the issue hour as the clock advances across Beijing midnight',()=>{
   const svg=timeMarkers(frame,cutoff+1.5);

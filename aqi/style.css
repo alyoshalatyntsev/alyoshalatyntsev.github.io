@@ -54,6 +54,9 @@ small{font-size:.85rem;color:var(--grey)}
 #lineOptions h3{grid-column:1/-1}
 #lineOptions .key i{width:14px}
 #chartNote{margin:8px 0}
+#accuracy{border-top:1px solid var(--rule);padding-bottom:0}
+#errorPlot .empty{position:absolute;inset:45% 0 auto;transform:translateY(-50%);text-align:center;margin:0;padding:0 16px;font-size:.89rem}
+#errorPlot .empty span{display:inline-block;background:var(--paper);padding:4px 8px}
 #network>.graphhead h2,#windSpeed .graphhead h2{font-size:1.23rem}
 #windSpeed>.graph{margin-top:0}
 .graph{margin-top:15px}

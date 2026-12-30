@@ -4,8 +4,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Beijing air quality</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="./style.css?v=18">
-<script type="module" src="./main.js?v=18"></script>
+<link rel="stylesheet" href="./style.css?v=19">
+<script type="module" src="./main.js?v=19"></script>
 </head>
 <body>
 <main class="wrap">
@@ -31,13 +31,13 @@
 </aside>
 <div id="chartArea">
 <div id="charts" class="forecast-plots"></div>
-<div class="timeline" role="group" aria-label="Forecast issue interval in Beijing time">
+<div class="timeline" role="group" aria-label="Forecast and error interval in Beijing time">
 <button id="play" class="icon" aria-label="Play through hours" title="Play through hours">▶</button>
 <span id="startClock"></span>
 <div class="dual">
 <div id="selection"></div>
 <input id="from" type="range" step="1" aria-label="Start of chart">
-<input id="cursor" type="range" step="1" aria-label="Include forecasts issued through">
+<input id="cursor" type="range" step="1" aria-label="Forecast and error cutoff">
 </div>
 <span id="clock"></span>
 <button id="latest">Latest</button>
@@ -46,16 +46,10 @@
 <label>Every <select id="stride"><option value="1" selected>hour</option><option value="2">2 h</option><option value="3">3 h</option><option value="6">6 h</option><option value="12">12 h</option><option value="24">24 h</option></select></label>
 <div class="stamp"><span id="asof" title="Forecast issued in Beijing time"></span><button class="icon" id="reload" title="Check for new data" aria-label="Check for new data"><svg viewBox="0 0 24 24"><path d="M20 6v6h-6M20 12a8 8 0 1 0-2 5"/></svg></button></div></div>
 <div id="chartNote" class="note"></div>
-</div>
-</div>
-</section>
 <section id="accuracy" aria-labelledby="errorsTitle" hidden>
 <div class="heading">
 <h2 id="errorsTitle">Errors</h2>
-<div class="tools">
 <div class="tabs" id="errorPeriod" role="group" aria-label="Error averaging"><button data-v="hourly">Hourly</button><button data-v="week">7-day average</button></div>
-<div class="tabs" id="scoreMode" role="group" aria-label="Forecast sample"><button data-v="live">Recent</button><button data-v="archive">Archive replay</button></div>
-</div>
 </div>
 <div class="legend switches" id="performanceKeys"></div>
 <div class="plot" id="errorPlot" aria-label="Hourly forecast error relative to reference"></div>
@@ -64,6 +58,9 @@
 <p class="note prose">Caiyun and 2345 Tianqi are scored against Beijing’s China AQI. The other models, including IQAir, are scored against Beijing’s hourly PM₂.₅ converted to US AQI. The rolling seven-day mean requires at least 126 hourly scores in the preceding 168 hours. Missing scores are skipped.</p>
 <p class="note prose">In the archive, Astra 3 and Upwind were run retrospectively. Other forecasts were recorded at the time.</p>
 </details>
+</section>
+</div>
+</div>
 </section>
 <section id="atlas" aria-labelledby="windTitle" hidden>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs id="mapDefs"></defs></svg>
