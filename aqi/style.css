@@ -30,6 +30,7 @@ p{color:var(--grey);margin:.7rem 0}
 .prose{max-width:920px;line-height:1.6}
 .prose strong{color:var(--ink)}
 small{font-size:.85rem;color:var(--grey)}
+#lastUpdated{display:block;margin-top:4px;font-size:.8rem}
 .tools{flex-wrap:wrap;gap:9px}
 .grow{flex:1}
 .tools label{color:var(--grey);font-size:.9rem;gap:8px}

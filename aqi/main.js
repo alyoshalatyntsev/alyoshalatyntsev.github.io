@@ -1,4 +1,4 @@
-import {$,state as S,fmt,stamp,esc,hour,get,options} from './shared.js?v=10';
+import {$,state as S,fmt,stamp,day,clock,esc,hour,get,options} from './shared.js?v=10';
 import {HIDDEN,SECOND,readout,us} from './core/model.mjs';
 import {PLACES} from './core/places.mjs';
 import {latest,readIssue} from './data.js?v=12';
@@ -36,15 +36,17 @@ async function load(initial=false){
    if(S.data==='live'&&wasAtEnd)S.cursor=null;
    if(!prev){S.data='live';S.cursor=null}
  }
- $('asof').textContent=stamp(B.runs[B.h].at/hour);
- const age=(Date.now()-B.runs[B.h].at)/hour,fail=health?.lastFailure;
- const message=Date.now()/hour>=B.h+24?'This forecast has ended. The last run was '+stamp(B.runs[B.h].at/hour)+'.':
-  age>1.8?'The latest saved run is '+stamp(B.runs[B.h].at/hour)+'. Live data may be stale.':
-  backup==='saved'?'Could not check for a new forecast. Showing the saved run from '+stamp(B.runs[B.h].at/hour)+'.':
+ const run=B.runs[B.h],issued=stamp(run.at/hour),obs=run.obsHour;
+ $('asof').textContent=issued;
+ $('lastUpdated').hidden=!Number.isFinite(obs);
+ if(Number.isFinite(obs))$('lastUpdated').textContent='last updated : '+day(obs)+', '+clock(obs);
+ const age=(Date.now()-run.at)/hour,fail=health?.lastFailure;
+ const message=Date.now()/hour>=B.h+24?'This forecast has ended. The last run was '+issued+'.':
+  age>1.8?'The latest saved run is '+issued+'. Live data may be stale.':
+  backup==='saved'?'Could not check for a new forecast. Showing the saved run from '+issued+'.':
   fail?.h>B.h?'The latest collection was incomplete. Showing the last successful issue.':
-  B.runs[B.h].readingsAt?'The '+stamp(B.h)+' reading arrived after this forecast. The model used the '+stamp(B.runs[B.h].obsHour)+' reading.':
-  B.runs[B.h].obsHour<B.h?'The forecast uses a delayed reading from '+stamp(B.runs[B.h].obsHour)+'.':
-  B.runs[B.h].mode==='partial'||B.runs[B.h].failed?'Some inputs are missing. See Data sources and units below.':'';
+  obs<B.h?'':
+  run.mode==='partial'||run.failed?'Some inputs are missing. See Data sources and units below.':'';
  notify(message);
  return issue;
 }
