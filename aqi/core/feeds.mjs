@@ -1,5 +1,6 @@
 import {PLACES} from './places.mjs';
 import {predict,VERSION,finite,us,round} from './model.mjs';
+import {heatSummary,passTime} from './graphics.mjs';
 
 export const HOUR=3600000;
 export const epoch=ms=>Math.floor(ms/HOUR);
@@ -42,7 +43,7 @@ export function readCSV(body,s,group,date){
 function modelURL(ids,kind,full){
   const air=kind==='air', url=air?'https://air-quality-api.open-meteo.com/v1/air-quality':'https://api.open-meteo.com/v1/forecast';
   const params={latitude:ids.map(k=>PLACES[k][1]).join(','),longitude:ids.map(k=>PLACES[k][2]).join(','),
-    timeformat:'unixtime',past_hours:full?74:1,forecast_hours:26,hourly:Object.keys(air?cams:weather).join(',')};
+    timeformat:'unixtime',past_hours:full?74:air?1:5,forecast_hours:26,hourly:Object.keys(air?cams:weather).join(',')};
   if(!air)params.wind_speed_unit='ms';
   return url+'?'+new URLSearchParams(params);
 }
@@ -62,10 +63,14 @@ export function readGrid(raw,s,ids,kind){
         count++;return k==='co'?Math.round(x)/1000:x;
       });
     }
-    if(id==='c0'&&kind==='weather'){
-      for(let i=0;i<=pos;i++){
+    if(kind==='weather'){
+      const winds=s.winds??={};
+      for(let i=id==='c0'?0:Math.max(0,pos-5);i<=pos;i++){
         const h=a.time[i]/3600;if(!Number.isInteger(h))continue;
-        s.analysis[h]={w100:asNumber(a.wind_speed_100m?.[i]),w10:asNumber(a.wind_speed_10m?.[i])};
+        const w100=asNumber(a.wind_speed_100m?.[i]);
+        if(h>=s.h-5&&h<=s.h&&finite(w100))(winds[h]??={})[id]=[w100,asNumber(a.wind_direction_100m?.[i])];
+        if(id==='c0')s.analysis[h]={w100,w10:asNumber(a.wind_speed_10m?.[i]),
+          rh:asNumber(a.relative_humidity_2m?.[i]),pbl:asNumber(a.boundary_layer_height?.[i])};
       }
     }
   });
@@ -99,7 +104,7 @@ export function tianqi(body,h){
   if(a.filter(finite).length<10)throw Error('Incomplete forecast');
   return a;
 }
-function fires(text,s,sat){
+export function fires(text,s,sat,rows=s.fires,hours=24){
   const lines=text.trim().split(/\r?\n/),cols=lines.shift().split(',');
   if(!cols.includes('frp')||!cols.includes('acq_time'))throw Error('Bad satellite CSV');
   let count=0;
@@ -107,8 +112,10 @@ function fires(text,s,sat){
     const row=line.split(','),v=k=>row[cols.indexOf(k)],lat=+v('latitude'),lon=+v('longitude');
     if(!finite(lat)||!finite(lon)||Math.hypot((lat-39.904)*111.2,(lon-116.407)*85.3)>600)continue;
     const t=v('acq_time').padStart(4,'0'),ms=Date.parse(v('acq_date')+'T'+t.slice(0,2)+':'+t.slice(2)+'Z');
-    if(!finite(ms)||ms>s.at||ms<s.at-24*HOUR)continue;
-    s.fires.push({sat,lat,lon,ms,power:safe(v('frp'),0,100000),confidence:v('confidence').slice(0,8)});count++;
+    if(!finite(ms)||ms>s.at||ms<s.at-hours*HOUR)continue;
+    const kelvin=safe(v('bright_ti4'),150,1000);
+    rows.push({sat,lat,lon,ms,power:safe(v('frp'),0,100000),confidence:v('confidence').slice(0,8),
+      brightness:kelvin==null?null:round(kelvin-273.15),period:v('daynight')});count++;
   }
   return {count,last:s.h};
 }
@@ -125,9 +132,9 @@ export async function collect(at=Date.now(),pull=fetch,previous=null){
   const h=epoch(at);
   const s={h,at,version:VERSION,history:{},analysis:{},ground:{},grid:{},traffic:{},fires:[],status:{},fc:{}};
   const jobs=[];
-  function queue(label,url,parse,format='json'){
+  function queue(label,url,parse,format='json',timeout=12500){
     jobs.push(async()=>{
-      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12500);
+      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeout);
       try{
         const res=await pull(url,{signal:controller.signal,headers:{accept:'*/*'}});
         if(!res.ok){await res.body?.cancel();throw Error('HTTP '+res.status)}
@@ -161,10 +168,17 @@ export async function collect(at=Date.now(),pull=fetch,previous=null){
   },'text');
   for(const [id,code] of Object.entries({c0:131,c2:332,c6:150,c4:265,c10:307,c3:191}))
     queue('Traffic · '+PLACES[id][0],'https://jiaotong.baidu.com/trafficindex/city/details?cityCode='+code,x=>traffic(x,s,id));
-  for(const [sat,part] of [['S-NPP','suomi-npp-viirs-c2/csv/SUOMI_VIIRS_C2'],['NOAA-20','noaa-20-viirs-c2/csv/J1_VIIRS_C2'],['NOAA-21','noaa-21-viirs-c2/csv/J2_VIIRS_C2']])
-    queue('FIRMS · '+sat,'https://firms.modaps.eosdis.nasa.gov/data/active_fire/'+part+'_Russia_Asia_24h.csv',x=>fires(x,s,sat),'text');
+  const weekly=[],updateHeat=!previous?.heat||previous.heat.h<passTime(h);
+  for(const [sat,part] of [['S-NPP','suomi-npp-viirs-c2/csv/SUOMI_VIIRS_C2'],['NOAA-20','noaa-20-viirs-c2/csv/J1_VIIRS_C2'],['NOAA-21','noaa-21-viirs-c2/csv/J2_VIIRS_C2']]){
+    const base='https://firms.modaps.eosdis.nasa.gov/data/active_fire/'+part+'_Russia_Asia_';
+    queue('FIRMS · '+sat,base+'24h.csv',x=>fires(x,s,sat),'text');
+    if(updateHeat)queue('FIRMS weekly · '+sat,base+'7d.csv',x=>fires(x,s,sat,weekly,168),'text',35000);
+  }
   let j=0;
   await Promise.all(Array.from({length:5},async()=>{while(j<jobs.length)await jobs[j++]()}));
+  const incomplete=Object.entries(s.status).some(([k,v])=>k.startsWith('FIRMS weekly')&&!v.ok);
+  if(weekly.length&&!incomplete)s.heat=heatSummary([...weekly,...s.fires],at);
+  else if(previous?.heat&&h-previous.heat.h<=48)s.heat=previous.heat;
   return finish(s,previous);
 }
 export function finish(s,previous){

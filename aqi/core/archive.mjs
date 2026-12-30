@@ -1,6 +1,7 @@
 import {collect,epoch,bjt} from './feeds.mjs';
 import {us,finite} from './model.mjs';
 import {PLACES} from './places.mjs';
+import {drivers,failedFeeds} from './graphics.mjs';
 
 export const catalogue=Object.fromEntries(Object.entries(PLACES).map(([id,p])=>[id,p.slice(0,4)]));
 const limit=(dict,cut)=>Object.fromEntries(Object.entries(dict).filter(([h])=>Number(h)>=cut));
@@ -26,9 +27,12 @@ export function merge(board,s){
   for(const [h,a] of Object.entries(s.ground)){
     if(finite(a.ZBAA?.wind))(city[h]??={}).ground=a.ZBAA.wind;
   }
-  runs[s.h]??={at:s.at,fc:s.fc,mode:s.mode,obsHour:s.obsHour,count:s.count,failed:Object.values(s.status).filter(x=>!x.ok).length};
+  runs[s.h]??={at:s.at,fc:s.fc,mode:s.mode,obsHour:s.obsHour,count:s.count,failed:Object.values(s.status).filter(x=>!x.ok).length,
+    errors:failedFeeds(s.status)};
+  const history=limit(board?.drivers||{},high-24*7);
+  for(const [h,row] of Object.entries(drivers(s)))history[h]={...history[h],...row};
   const latest=Math.max(...Object.keys(runs).filter(t=>runs[t].fc.net).map(Number),board?.latest??0);
-  return {h:high,city,runs,lines,latest:latest||null};
+  return {h:high,city,runs,lines,drivers:history,heat:s.h===high?s.heat:board.heat,latest:latest||null};
 }
 export function summary(s){
   return {h:s.h,beijing:bjt(s.h),at:s.at,mode:s.mode,observation:s.obsHour,pm:s.history[s.obsHour]?.c0?.pm,
