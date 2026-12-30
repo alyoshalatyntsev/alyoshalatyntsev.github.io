@@ -2,7 +2,7 @@ import {$,state as S,fmt,stamp,day,clock,esc,hour,get,options} from './shared.js
 import {HIDDEN,SECOND,readout,us} from './core/model.mjs';
 import {PLACES} from './core/places.mjs';
 import {latest,readIssue} from './data.js?v=12';
-import {setupCharts,renderChart,lineOptions} from './charts.js?v=17';
+import {setupCharts,renderChart,lineOptions} from './charts.js?v=18';
 import {initScores,renderScores} from './accuracy.js?v=17';
 import {issueCharts} from './timelines.js?v=17';
 import {renderAtlas} from './maps.js?v=17';

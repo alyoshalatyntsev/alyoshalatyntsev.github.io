@@ -186,22 +186,24 @@ function plot(p,lines){
  div.onblur=clear;
  div.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();show(clamp(focusHour+(e.key==='ArrowRight'?1:-1),a,b),null)}else if(e.key==='Escape'){clear();select()}};
 }
-export function renderChart(){
- if($('forecast').hidden||!base())return;
- for(const [id,v] of [['panel',S.panel],['dataset',S.data],['horizon',S.horizon]])tabs(id,v);
- $('customWrap').hidden=S.horizon!=='custom';
- syncTimeline();
- const display=[];
- const panels=S.panel==='both'?['us','cn']:[S.panel];
- if(S.data==='live')panels.push('wind');
- $('charts').innerHTML=panels.map(p=>{
-   const lines=build(p);display.push([p,lines]);
+function renderPanels(host,panels){
+ host.hidden=!panels.length;
+ const display=panels.map(p=>[p,build(p)]);
+ host.innerHTML=display.map(([p,lines])=>{
    const seen=new Set(),legend=lines.filter(l=>!seen.has(l.k)&&seen.add(l.k)).map(l=>{
      return '<button data-series="'+l.k+'" aria-pressed="false">'+key(l.k,l.label,l.ink,l.dash)+'</button>';
    }).join('');
    return '<div class="graph"><div class="graphhead"><h2>'+titles[p]+'</h2><div class="legend switches">'+legend+'</div></div><div class="plot" tabindex="0" aria-label="Inspect time series with the left and right keys" id="plot-'+p+'"></div></div>';
  }).join('');
  for(const [p,lines] of display){if(lines.length)plot(p,lines);else $('plot-'+p).innerHTML='<p class="empty">No readings in this window. Change the time or the lines shown.</p>'}
+}
+export function renderChart(){
+ if($('forecast').hidden||!base())return;
+ for(const [id,v] of [['panel',S.panel],['dataset',S.data],['horizon',S.horizon]])tabs(id,v);
+ $('customWrap').hidden=S.horizon!=='custom';
+ syncTimeline();
+ renderPanels($('charts'),S.panel==='both'?['us','cn']:[S.panel]);
+ renderPanels($('windSpeed'),S.data==='live'?['wind']:[]);
  $('chartNote').textContent=S.data==='live'
    ?'Select a line or its name to highlight it. Select again to clear.'
    :'The shaded interval follows the cutoff. Astra 3 and Upwind use archived inputs.';

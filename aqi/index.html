@@ -4,8 +4,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Beijing air quality</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="./style.css?v=15">
-<script type="module" src="./main.js?v=17"></script>
+<link rel="stylesheet" href="./style.css?v=18">
+<script type="module" src="./main.js?v=18"></script>
 </head>
 <body>
 <main class="wrap">
@@ -30,7 +30,7 @@
 <div id="stationOptions"></div>
 </aside>
 <div id="chartArea">
-<div id="charts"></div>
+<div id="charts" class="forecast-plots"></div>
 <div class="timeline" role="group" aria-label="Forecast issue interval in Beijing time">
 <button id="play" class="icon" aria-label="Play through hours" title="Play through hours">▶</button>
 <span id="startClock"></span>
@@ -48,6 +48,22 @@
 <div id="chartNote" class="note"></div>
 </div>
 </div>
+</section>
+<section id="accuracy" aria-labelledby="errorsTitle" hidden>
+<div class="heading">
+<h2 id="errorsTitle">Errors</h2>
+<div class="tools">
+<div class="tabs" id="errorPeriod" role="group" aria-label="Error averaging"><button data-v="hourly">Hourly</button><button data-v="week">7-day average</button></div>
+<div class="tabs" id="scoreMode" role="group" aria-label="Forecast sample"><button data-v="live">Recent</button><button data-v="archive">Archive replay</button></div>
+</div>
+</div>
+<div class="legend switches" id="performanceKeys"></div>
+<div class="plot" id="errorPlot" aria-label="Hourly forecast error relative to reference"></div>
+<details><summary>How errors are calculated</summary>
+<p class="note prose">Lower is better. A score of 1 matches the reference error. Each hourly score uses forecasts made 1–12 hours earlier. We convert the forecast and observation to equivalent PM₂.₅, divide the difference by the reference error for that lead and square it. We average the available scores within 1–6 and 7–12 hours, then weight each available band equally.</p>
+<p class="note prose">Caiyun and 2345 Tianqi are scored against Beijing’s China AQI. The other models, including IQAir, are scored against Beijing’s hourly PM₂.₅ converted to US AQI. The rolling seven-day mean requires at least 126 hourly scores in the preceding 168 hours. Missing scores are skipped.</p>
+<p class="note prose">In the archive, Astra 3 and Upwind were run retrospectively. Other forecasts were recorded at the time.</p>
+</details>
 </section>
 <section id="atlas" aria-labelledby="windTitle" hidden>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs id="mapDefs"></defs></svg>
@@ -81,22 +97,7 @@
 <p class="note">Arrows point downwind. Longer arrows mean stronger winds. Tap for local values or double-click to zoom all maps.</p>
 <div id="mapTip" class="hoverbox" hidden></div>
 </section>
-<section id="accuracy" aria-labelledby="errorsTitle" hidden>
-<div class="heading">
-<h2 id="errorsTitle">Errors</h2>
-<div class="tools">
-<div class="tabs" id="errorPeriod" role="group" aria-label="Error averaging"><button data-v="hourly">Hourly</button><button data-v="week">7-day average</button></div>
-<div class="tabs" id="scoreMode" role="group" aria-label="Forecast sample"><button data-v="live">Recent</button><button data-v="archive">Archive replay</button></div>
-</div>
-</div>
-<div class="legend switches" id="performanceKeys"></div>
-<div class="plot" id="errorPlot" aria-label="Hourly forecast error relative to reference"></div>
-<details><summary>How errors are calculated</summary>
-<p class="note prose">Lower is better. A score of 1 matches the reference error. Each hourly score uses forecasts made 1–12 hours earlier. We convert the forecast and observation to equivalent PM₂.₅, divide the difference by the reference error for that lead and square it. We average the available scores within 1–6 and 7–12 hours, then weight each available band equally.</p>
-<p class="note prose">Caiyun and 2345 Tianqi are scored against Beijing’s China AQI. The other models, including IQAir, are scored against Beijing’s hourly PM₂.₅ converted to US AQI. The rolling seven-day mean requires at least 126 hourly scores in the preceding 168 hours. Missing scores are skipped.</p>
-<p class="note prose">In the archive, Astra 3 and Upwind were run retrospectively. Other forecasts were recorded at the time.</p>
-</details>
-</section>
+<section id="windSpeed" class="forecast-plots" aria-label="Wind speed" hidden></section>
 <section id="network" aria-label="Measurements and data sources" hidden>
 <div class="graphhead"><h2>Pollution, activity and weather</h2><small>7-day mean = 100</small></div>
 <div class="legend switches" id="factorsKeys"></div>
