@@ -1,4 +1,4 @@
-import {finite,us,clamp} from './model.mjs';
+import {finite,us,clamp,VERSION} from './model.mjs?v=10';
 import {PLACES} from './places.mjs';
 
 // Each speed/direction pair uses a meteorological FROM bearing in degrees.
@@ -26,11 +26,18 @@ export function cellsAt(s,h){
   }
   for(const [id,g] of Object.entries(s.grid)){
     const q=location(id);
-    const north=id==='c0'&&finite(s.pmfc?.[lead])&&finite(s.fc.net?.[lead]);
-    const pm=north?s.pmfc[lead]:g.pm?.[lead],aqi=north?s.fc.net[lead]:us(pm);
-    if(q&&finite(aqi))cells.push({...q,pm,aqi,source:north?'North 1.0':'CAMS'});
+    const local=id==='c0'&&finite(s.pmfc?.[lead])&&finite(s.fc.net?.[lead]);
+    const pm=local?s.pmfc[lead]:g.pm?.[lead],aqi=local?s.fc.net[lead]:us(pm);
+    if(q&&finite(aqi))cells.push({...q,pm,aqi,source:local?VERSION:'CAMS'});
   }
   return cells;
+}
+
+export function mixingHeight(s,h,id='c0'){
+  const lead=h-s.h;
+  if(!Number.isInteger(lead)||Math.abs(lead)>24)return null;
+  const v=lead<0?s.winds?.[h]?.[id]?.[6]??(id==='c0'?s.analysis?.[h]?.pbl:null):s.grid[id]?.pbl?.[lead];
+  return finite(v)&&v>=0?v:null;
 }
 
 export function windsAt(s,h,level,earlier={}){

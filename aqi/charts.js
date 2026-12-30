@@ -1,12 +1,11 @@
-import {$,state as S,day,clock,stamp,finite,fmt,tabs,esc,key,color,names,path,clamp,ticks,hour} from './shared.js';
+import {$,state as S,day,clock,stamp,finite,fmt,tabs,esc,key,color,names,path,clamp,ticks,hour,focusLines} from './shared.js?v=10';
 import {us} from './core/model.mjs';
 const types={us:['net','transport','flat','cams','astra2','iqair','astra','fable','oldwind'],cn:['tianqi','caiyun'],wind:['w10','w100']};
-const titles={us:'US AQI from PM₂.₅',cn:'China AQI',wind:'Wind speed, m/s'};
+const titles={us:'US AQI',cn:'China AQI',wind:'Wind speed, m/s'};
 const overlays=['#994862','#437576','#7259a1','#80662a','#5a809e'];
 let timer;
 const span=()=>S.horizon==='custom'?clamp(parseInt($('custom').value)||12,1,24):+S.horizon;
 const base=()=>S.data==='live'?S.live:S.replay;
-const lineName=k=>k==='net'?names(k)+' (main model)':k==='transport'?'Upwind (transport only)':names(k);
 const firstHour=()=>S.cursor-S.duration;
 function syncTimeline(){
  const {runs,city}=base(),hours=Object.keys(runs).map(Number);
@@ -66,6 +65,7 @@ function build(p){
  if(p==='wind'){obs('analysis',t=>city[t]?.w100);obs('ground',t=>city[t]?.ground,undefined,undefined,true)}
  else{
    obs('actual',t=>city[t]?.[p]);
+   if(p==='us'&&S.selected.has('iqairObs'))obs('iqairObs',t=>city[t]?.iqair,undefined,undefined,true);
    let i=0;
    for(const id of S.stations){obs(id,t=>p==='us'?us(lines?.[t]?.[id]?.[0]):lines?.[t]?.[id]?.[1],S.places[id][0],overlays[i++%overlays.length],true)}
  }
@@ -93,7 +93,6 @@ function plot(p,lines){
  const threshold={us:100,cn:50}[p];
  const max=lines.reduce((m,l)=>l.pts.reduce((v,q)=>Math.max(v,q[1]),m),threshold||3);
  const step=ticks(max),maxY=Math.max(step,Math.ceil(max*1.03/step)*step),Y=y=>bottom-(bottom-top)*y/maxY;
- const highlight=S.pins.size>0;
  let svg='<svg role="img" aria-label="'+titles[p]+' over time" viewBox="0 0 '+width+' '+(H+31)+'">';
  const rule=(x,y,x2,y2,stroke,dash='')=>'<path d="M'+x+' '+y+' L'+x2+' '+y2+'" stroke="'+stroke+'" stroke-dasharray="'+dash+'"/>';
  const text=(x,y,txt,anchor='start',cls='',fill='')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'" class="'+cls+'" '+(fill?'style="fill:'+fill+'"':'')+'>'+esc(txt)+'</text>';
@@ -116,30 +115,31 @@ function plot(p,lines){
  const order=l=>l.obs?3:l.latest?(l.k==='net'?2:1):0;
  const ordered=[...lines].sort((a,b)=>order(a)-order(b));
  for(const l of ordered){
-   const pin=S.pins.has(l.id),prominent=l.obs||pin||l.latest;
-   const opacity=pin?1:highlight?(l.obs?.77:.13):l.obs?1:l.latest?.98:.56;
-   const sw=pin?3.5:l.obs?(l.dash?1.8:2.8):l.latest?2.45:1.55;
+   const prominent=l.obs||l.latest;
+   const opacity=l.obs?1:l.latest?.98:.56;
+   const sw=l.obs?(l.dash?1.8:2.8):l.latest?2.45:1.55;
    let d=path(l.pts,X,Y),stroke=l.ink;
-   if(!l.obs&&!pin&&!l.latest){
+   if(!l.obs&&!l.latest){
     const id='grad-'+p+'-'+l.id;
     svg+='<defs><linearGradient id="'+id+'" gradientUnits="userSpaceOnUse" x1="'+X(l.issue)+'" x2="'+X(l.pts.at(-1)[0])+'"><stop stop-color="'+l.ink+'"/><stop offset="1" stop-color="'+l.ink+'" stop-opacity=".24"/></linearGradient></defs>';
     stroke='url(#'+id+')';
    }
-   svg+='<g opacity="'+opacity+'"><path stroke="'+stroke+'" stroke-width="'+sw+'" fill="none" stroke-linejoin="round" stroke-linecap="round" d="'+d+'" '+(l.dash?'stroke-dasharray="5 3"':'')+'/>';
+   svg+='<g data-series="'+l.k+'" data-line="'+l.id+'" opacity="'+opacity+'" style="--line:'+l.ink+'"><path stroke="'+stroke+'" stroke-width="'+sw+'" fill="none" stroke-linejoin="round" stroke-linecap="round" d="'+d+'" '+(l.dash?'stroke-dasharray="5 3"':'')+'/>';
    const [u,v]=l.pts[0],end=l.pts.at(-1);
    if(!l.obs||l.pts.length===1)svg+='<circle cx="'+X(u)+'" cy="'+Y(v)+'" r="'+(prominent?3.3:2.1)+'" fill="'+l.ink+'" stroke="#fff" stroke-width=".8"/>';
    for(let i=1;i<l.pts.length;i++)if(l.pts[i][0]-l.pts[i-1][0]>1)svg+='<circle cx="'+X(l.pts[i][0])+'" cy="'+Y(l.pts[i][1])+'" r="2" fill="'+l.ink+'"/>';
    if(l.obs||l.latest)svg+='<circle cx="'+X(end[0])+'" cy="'+Y(end[1])+'" r="3" fill="'+l.ink+'" stroke="white"/>';
-   if(!narrow&&l.latest&&end[0]>=b-1&&!l.legacy&&(!highlight||pin))labels.push({y:Y(end[1]),name:l.k==='w100'?'100 m':l.k==='w10'?'10 m':l.label,ink:l.ink});
+   if(!narrow&&l.latest&&end[0]>=b-1&&!l.legacy)labels.push({l,y:Y(end[1]),name:l.k==='w100'?'100 m':l.k==='w10'?'10 m':l.label,ink:l.ink});
    svg+='</g>';
  }
  labels.sort((a,b)=>a.y-b.y);let prev=top-18;
- labels.forEach((v,i)=>{const y=Math.min(bottom+2-16*(labels.length-i-1),Math.max(v.y,prev+16));prev=y;svg+=rule(right+2,v.y,right+9,y,v.ink)+text(right+12,y+4,v.name,'start','label',v.ink)});
+ labels.forEach((v,i)=>{const y=Math.min(bottom+2-16*(labels.length-i-1),Math.max(v.y,prev+16));prev=y;svg+='<g class="endLabel" data-series="'+v.l.k+'" data-line="'+v.l.id+'">'+rule(right+2,v.y,right+9,y,v.ink)+text(right+12,y+4,v.name,'start','label',v.ink)+'</g>'});
  svg+='<g class="cursor"></g></svg>';
  div.innerHTML=svg+'<div class="hoverbox" hidden></div>';
  const box=div.querySelector('.hoverbox'),cur=div.querySelector('.cursor');
+ const select=focusLines(div,div.parentNode.querySelector('.legend'));
  let focusHour=S.cursor;
- function show(t,y,click){
+ function show(t,y){
    focusHour=t;
    const found=[];
    for(const l of lines){
@@ -148,60 +148,68 @@ function plot(p,lines){
    }
    found.sort((x,y)=>x.dist-y.dist);
    const closest=found[0]?.l;
-   if(click&&closest&&found[0].dist<21){
-     if(S.pins.has(closest.id))S.pins.delete(closest.id);else S.pins.add(closest.id);
-     renderChart();return;
-   }
    cur.innerHTML=rule(X(t),top,X(t),bottom,'#586b7d','2 3')+found.slice(0,4).map(({l,v})=>'<circle cx="'+X(t)+'" cy="'+Y(v)+'" r="4" fill="'+l.ink+'" stroke="white" stroke-width="1.5"/>').join('');
    box.innerHTML='<b>'+stamp(t)+'</b>'+found.slice(0,5).map(({l,v})=>'<div><span style="color:'+l.ink+'">'+esc(l.label)+(l.obs?'':' · +'+(t-l.issue)+' h')+'</span><b>'+fmt(v)+'</b></div>').join('')+(closest&&!closest.obs?'<small>Issued '+stamp(closest.at/hour)+'</small>':found.length?'':'<small>No reading</small>');
    box.hidden=false;box.style.top='12px';box.style.left=clamp(X(t)+(X(t)>width*.52?-box.offsetWidth-9:10),0,width-box.offsetWidth)+'px';
  }
- function hover(e,click=false){
+ function hover(e){
    const r=div.getBoundingClientRect();
    const t=Math.round(a+clamp((e.clientX-r.left-left)/(right-left),0,1)*(b-a));
-   show(t,e.clientY-r.top,click);
+   show(t,e.clientY-r.top);
  }
- div.onpointermove=e=>hover(e);div.onpointerdown=e=>hover(e);div.onclick=e=>hover(e,true);
+ div.onpointermove=div.onpointerdown=hover;
+ div.onclick=e=>{
+   const hit=e.target.closest('[data-line]')?.dataset;
+   clear();
+   if(hit)return select(hit.series,hit.line);
+   const rect=div.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;
+   let closest,dist=e.pointerType==='touch'?16:8;
+   for(const l of ordered){
+     for(let i=0;i<l.pts.length;i++){
+       const [t,v]=l.pts[i],next=l.pts[i+1];
+       const dx=next&&next[0]-t===1?X(next[0])-X(t):0,dy=dx?Y(next[1])-Y(v):0;
+       const u=x-X(t),w=y-Y(v),f=dx?clamp((u*dx+w*dy)/(dx*dx+dy*dy),0,1):0;
+       const d=Math.hypot(u-dx*f,w-dy*f);
+       if(d<=dist){dist=d;closest=l}
+     }
+   }
+   select(closest?.k,closest?.id);
+ };
  function clear(){box.hidden=true;cur.innerHTML=''}
  div.onpointerleave=clear;div.onblur=clear;
- div.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();show(clamp(focusHour+(e.key==='ArrowRight'?1:-1),a,b),null,false)}else if(e.key==='Escape')clear()};
-}
-function updatePins(){
- $('guide').hidden=!S.pins.size;
- $('guide').innerHTML=S.pins.size?'<button id="unpin">Clear pins</button>':'';
- if($('unpin'))$('unpin').onclick=()=>{S.pins.clear();renderChart()};
+ div.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();show(clamp(focusHour+(e.key==='ArrowRight'?1:-1),a,b),null)}else if(e.key==='Escape'){clear();select()}};
 }
 export function renderChart(){
  if($('forecast').hidden||!base())return;
  for(const [id,v] of [['panel',S.panel],['dataset',S.data],['horizon',S.horizon]])tabs(id,v);
  $('customWrap').hidden=S.horizon!=='custom';
  syncTimeline();
- updatePins();const display=[];
+ const display=[];
  const panels=S.panel==='both'?['us','cn']:[S.panel];
  if(S.data==='live')panels.push('wind');
  $('charts').innerHTML=panels.map(p=>{
    const lines=build(p);display.push([p,lines]);
    const seen=new Set(),legend=lines.filter(l=>!seen.has(l.k)&&seen.add(l.k)).map(l=>{
-     let label=l.obs?l.label:lineName(l.k);
-     if(l.legacy&&S.data==='live'&&S.cursor===S.end)label+=' (archive)';
-     if(S.data==='live'&&S.cursor===S.end&&l.issue===S.cursor&&['net','tianqi'].includes(l.k)){
-       const next=l.pts.find(([t])=>t>Date.now()/hour&&t>l.issue);
-       if(next)label+=' · '+fmt(next[1],0)+' at '+clock(next[0]);
-     }
-     return key(l.k,label,l.ink,l.dash);
+     return '<button data-series="'+l.k+'" aria-pressed="false">'+key(l.k,l.label,l.ink,l.dash)+'</button>';
    }).join('');
-   return '<div class="graph"><div class="graphhead"><h2>'+titles[p]+'</h2><div class="legend">'+legend+'</div></div><div class="plot" tabindex="0" aria-label="Inspect time series with the left and right keys" id="plot-'+p+'"></div></div>';
+   return '<div class="graph"><div class="graphhead"><h2>'+titles[p]+'</h2><div class="legend switches">'+legend+'</div></div><div class="plot" tabindex="0" aria-label="Inspect time series with the left and right keys" id="plot-'+p+'"></div></div>';
  }).join('');
  for(const [p,lines] of display){if(lines.length)plot(p,lines);else $('plot-'+p).innerHTML='<p class="empty">No readings in this window. Change the time or the lines shown.</p>'}
  $('chartNote').textContent=S.data==='live'
-   ?'Beijing time (UTC+8). Tap a line to pin it. US AQI uses hourly PM₂.₅. The 100 m wind is modelled, and surface wind is measured at Beijing Capital Airport.'
-   :'The shaded interval shows what happened after the cutoff. North 1.0 and Upwind use archived inputs. Other forecasts were logged at the time.';
+   ?'Select a line or its name to highlight it. Select again to clear.'
+   :'The shaded interval follows the cutoff. Astra 3 and Upwind use archived inputs.';
+ if(S.data==='live'&&S.cursor===S.end&&S.selected.has('iqair')&&S.panel!=='cn'&&!S.new.runs[S.end]?.fc.iqair){
+   $('chartNote').textContent+=' IQAir was unavailable for this issue.';
+ }
 }
-function change(){S.pins.clear();renderChart()}
+function change(){renderChart()}
 function stop(){clearInterval(timer);timer=null;$('play').textContent='▶';$('play').ariaLabel='Play through hours'}
 function lineOptions(){
- const check=k=>'<label><input type="checkbox" data-name="'+k+'" '+(S.selected.has(k)?'checked':'')+'>'+key(k,lineName(k))+'</label>';
- $('lineOptions').innerHTML=['us','cn','wind'].map(k=>'<h3>'+titles[k]+'</h3>'+types[k].map(check).join('')).join('');
+ const check=k=>'<label><input type="checkbox" data-name="'+k+'" '+(S.selected.has(k)?'checked':'')+'>'+key(k)+'</label>';
+ $('lineOptions').innerHTML=['us','cn','wind'].map(k=>'<h3>'+titles[k]+'</h3>'+types[k].map(check).join('')+(k==='us'&&S.data==='live'?check('iqairObs'):'')).join('');
+ stationOptions();
+}
+function stationOptions(){
  const q=$('stationSearch').value.toLowerCase();
  $('stationOptions').innerHTML=S.data==='replay'?'Station overlays are available in Recent.':Object.entries(S.places).filter(([id,p])=>(id+' '+p[0]).toLowerCase().includes(q)&&S.points.has(id)).sort(([k],[j])=>Number(S.stations.has(j))-Number(S.stations.has(k))).map(([id,p])=>'<label><input type="checkbox" data-site="'+esc(id)+'" '+(S.stations.has(id)?'checked':'')+'>'+esc(p[0])+' <small>'+esc(id)+'</small></label>').join('');
 }
@@ -219,12 +227,13 @@ export function setupCharts(){
        }
      }
    }else S[id]=v;
+   if(!$('lines').hidden)lineOptions();
    change();
  };
  $('custom').onchange=()=>{$('custom').value=span();change()};
  handle('from',h=>{S.duration=S.cursor-clamp(h,S.start,S.cursor-1);redrawInterval()});
  handle('cursor',setCutoff);
- $('latest').onclick=()=>{stop();if(S.new?.latest)S.data='live';S.cursor=null;change()};
+ $('latest').onclick=()=>{stop();if(S.new?.latest)S.data='live';S.cursor=null;if(!$('lines').hidden)lineOptions();change()};
  $('play').onclick=()=>{
    if(timer)return stop();
    if(S.cursor>=S.end)setCutoff(firstHour()+1);
@@ -232,13 +241,22 @@ export function setupCharts(){
    timer=setInterval(()=>{if($('forecast').hidden||S.cursor>=S.end)return stop();setCutoff(S.cursor+1)},500);
  };
  $('stride').onchange=e=>{S.stride=+e.target.value;change()};
- $('edit').onclick=()=>{lineOptions();$('lines').showModal()};
- $('stationSearch').oninput=lineOptions;
+ function edit(open){
+   $('lines').hidden=!open;
+   $('edit').setAttribute('aria-expanded',String(open));
+   if(open){lineOptions();$('closeLines').focus({preventScroll:true})}
+   else $('edit').focus({preventScroll:true});
+   renderChart();
+ }
+ $('edit').onclick=()=>edit($('lines').hidden);
+ $('closeLines').onclick=()=>edit(false);
+ $('chartWorkspace').addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('lines').hidden)edit(false)});
+ $('stationSearch').oninput=stationOptions;
  $('lines').onchange=e=>{
    const {site,name}=e.target.dataset,set=site?S.stations:S.selected;
    if(!site&&!name)return;
    if(e.target.checked)set.add(site||name);else set.delete(site||name);change();
  };
- $('reset').onclick=()=>{stop();if(S.new?.latest)S.data='live';S.cursor=null;S.panel='both';S.horizon='24';S.selected=new Set(['net','transport','iqair','astra2','caiyun','tianqi','w10','w100']);S.stations.clear();S.duration=72;$('stride').value=S.stride=1;change()};
+ $('reset').onclick=()=>{stop();if(S.new?.latest)S.data='live';S.cursor=null;S.panel='both';S.horizon='24';S.selected=new Set(['net','transport','iqair','astra2','caiyun','tianqi','w10','w100']);S.stations.clear();S.duration=72;$('stride').value=S.stride=1;$('stationSearch').value='';if(!$('lines').hidden)lineOptions();change()};
 }
 

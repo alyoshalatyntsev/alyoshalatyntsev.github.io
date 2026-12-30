@@ -12,8 +12,8 @@ test('keep surface weather and earlier wind directions separate from forward hou
    wind_speed_850hPa:[12,10,9,8],wind_direction_850hPa:[125,145,165,185],relative_humidity_2m:[20,15,12,10],
    boundary_layer_height:[300,400,500,700]
  }},s,['c0'],'weather');
- assert.deepEqual(s.winds[h-2].c0,[2,0,1,100,12,125]);
- assert.deepEqual(s.winds[h].c0,[4,180,3,120,9,165]);
+ assert.deepEqual(s.winds[h-2].c0,[2,0,1,100,12,125,300]);
+ assert.deepEqual(s.winds[h].c0,[4,180,3,120,9,165,500]);
  assert.equal(s.winds[h+1],undefined);
  assert.deepEqual(s.grid.c0.dir.slice(0,2),[180,90]);
  assert.equal(s.analysis[h-1].rh,15);
@@ -58,15 +58,16 @@ test('relative errors weight the two lead bands equally, leaving missing targets
  const p=penalties({runs,city:{[h]:{us:0},[h+1]:{us:null}}},'net');
  assert.equal(p[h],(9/scale(7))**2/2);assert.equal(p[h+1],undefined);
 });
-test('weekly total requires 126 measured hours and never extrapolates',()=>{
+test('seven-day mean needs a full window and 126 measured hours, without interpolation',()=>{
  const scores=Object.fromEntries(Array.from({length:169},(_,t)=>[t,1]));
- assert.deepEqual(weekly(scores),{168:168});
+ assert.deepEqual(weekly(scores),{167:1,168:1});
  for(let i=1;i<=42;i++)delete scores[i];
- assert.deepEqual(weekly(scores),{168:168});
+ assert.deepEqual(weekly(scores),{167:1,168:1});
  delete scores[43];assert.deepEqual(weekly(scores),{});
  for(let i=169;i<=211;i++)scores[i]=2;
- assert.equal(weekly(scores)[168],undefined);assert.equal(weekly(scores)[169],168.5);
- assert.ok(weekly(scores)[211]>168);
+ assert.equal(weekly(scores)[168],undefined);assert.equal(weekly(scores)[169],127/126);
+ assert.equal(weekly(scores)[211],211/168);
+ delete scores[180];assert.equal(weekly(scores)[180],undefined);
 });
 test('China AQI forecasts are scored against the reported China index',()=>{
  const runs={[h-1]:{fc:{caiyun:[null,50],tianqi:[null,100]}}},city={[h]:{us:20,cn:50}};

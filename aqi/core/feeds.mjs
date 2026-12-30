@@ -8,6 +8,47 @@ export const bjt=h=>new Date((h+8)*HOUR).toISOString().slice(0,13);
 const ymd=h=>bjt(h).slice(0,10).replace(/-/g,'');
 const asNumber=v=>v==null||String(v).trim()===''||!finite(+v)||+v===9999?null:+v;
 const safe=(v,lo=0,hi=3000)=>{const n=asNumber(v);return n==null||n<lo||n>hi?null:n};
+// Anchor each external forecast to its provider's timestamps. A stale page
+// must never shift yesterday's forecast onto today's hours.
+export function iqair(html,h){
+  const text=html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi,' ')
+    .replace(/<[^>]+>|&nbsp;|&#160;/g,' ').replace(/\s+/g,' ');
+  const head=text.split('Hourly forecast')[0];
+  const time=head.match(/(\d{1,2}):\d\d, (\w{3}) (\d{1,2}) Local time/i);
+  const reading=head.match(/\b(\d{1,3}) US AQI/);
+  const hourly=text.match(/Hourly forecast (.*?) Daily forecast/i)?.[1];
+  if(!/Air quality in Beijing/i.test(head)||!hourly||!time||!reading)throw Error('Missing Beijing hourly forecast');
+  const month='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ').indexOf(time[2]);
+  // Match a real local calendar date, including the New Year rollover.
+  const sourceHour=[h,h-1,h-2].find(t=>{
+    const d=new Date((t+8)*HOUR);
+    return d.getUTCMonth()===month&&d.getUTCDate()===+time[3]&&d.getUTCHours()===+time[1];
+  });
+  if(!finite(sourceHour))throw Error('Stale IQAir forecast');
+  const values=Array(25).fill(null),observed=safe(reading[1],0,500);
+  let t=sourceHour;
+  for(const [,label,value] of hourly.matchAll(/\b(Now|(?:[01]?\d|2[0-3]):00) (\d{1,3})\b/g)){
+    if(label!=='Now'){
+      const gap=(parseInt(label)-((t+8)%24)+24)%24;
+      if(!gap||gap>6)throw Error('Unexpected IQAir hour');
+      t+=gap;
+    }
+    if(t>h+24)break;
+    if(t>=h)values[t-h]=safe(value,0,500);
+  }
+  if(values.slice(1).filter(finite).length<12)throw Error('Incomplete IQAir forecast');
+  return {values,sourceHour,observed};
+}
+
+export function caiyun(data,h){
+  const a=data?.forecastHourly?.aqi;
+  if(!a?.brandInfo?.brands?.some(b=>b.brandId==='caiyun')||!Array.isArray(a.value))throw Error('Missing Caiyun data');
+  const first=Date.parse(a.pubTime)/HOUR;
+  if(!Number.isInteger(first)||first<h-2||first>h+2)throw Error('Stale Caiyun forecast');
+  const values=Array.from({length:25},(_,i)=>safe(a.value[h+i-first],0,500));
+  if(values.slice(1).filter(finite).length<10)throw Error('Incomplete Caiyun forecast');
+  return values;
+}
 const cities=Object.keys(PLACES).filter(k=>k[0]==='c');
 const keys={};
 for(const [id,p] of Object.entries(PLACES))(keys[p[3]]??=new Map()).set(p[4],id);
@@ -72,7 +113,8 @@ export function readGrid(raw,s,ids,kind){
         // The first pair remains compatible with issues that stored only 100 m wind.
         if(h>=s.h-24&&h<=s.h&&[w100,w10,w850].some(finite)){
           (winds[h]??={})[id]=[w100,asNumber(a.wind_direction_100m?.[i]),
-            w10,asNumber(a.wind_direction_10m?.[i]),w850,asNumber(a.wind_direction_850hPa?.[i])];
+            w10,asNumber(a.wind_direction_10m?.[i]),w850,asNumber(a.wind_direction_850hPa?.[i]),
+            asNumber(a.boundary_layer_height?.[i])];
         }
         if(id==='c0')s.analysis[h]={w100,w10,
           rh:asNumber(a.relative_humidity_2m?.[i]),pbl:asNumber(a.boundary_layer_height?.[i])};
@@ -133,10 +175,19 @@ function traffic(raw,s,k){
   if(index==null&&speed==null)throw Error('Missing values');
   s.traffic[k]={index,speed,ms};return {count:1,last:epoch(ms)};
 }
-export async function collect(at=Date.now(),pull=fetch,previous=null){
+export async function collect(at=Date.now(),pull=fetch,previous=null,loadIQAir=async()=>(await import('./iqair.mjs')).iqairPage()){
   const h=epoch(at);
   const s={h,at,version:VERSION,history:{},analysis:{},ground:{},grid:{},traffic:{},fires:[],status:{},fc:{}};
-  const jobs=[];
+  const jobs=[async()=>{
+    try{
+      const {values,sourceHour,observed}=iqair(await loadIQAir(),h);
+      s.iqair={h:sourceHour,us:observed};
+      s.fc.iqair=values;
+      s.status.IQAir={ok:true,count:values.slice(1).filter(finite).length,last:sourceHour};
+    }catch(e){
+      s.status.IQAir={ok:false,reason:e.message.slice(0,100)};
+    }
+  }];
   function queue(label,url,parse,format='json',timeout=12500){
     jobs.push(async()=>{
       const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeout);
@@ -171,6 +222,13 @@ export async function collect(at=Date.now(),pull=fetch,previous=null){
   queue('2345 Tianqi','https://tianqi.2345.com/air-54511.htm',t=>{
     s.fc.tianqi=tianqi(t,h);return {count:s.fc.tianqi.filter(finite).length,last:h}
   },'text');
+  // Public Xiaomi Weather client parameters used by the original Beijing logger.
+  const forecast=new URLSearchParams({latitude:PLACES.c0[1],longitude:PLACES.c0[2],locationKey:'weathercn:101010100',
+    days:15,appKey:'weather20151024',sign:'zUFJoAR2ZVrDy1vF3D07',isGlobal:'false',locale:'zh_cn'});
+  queue('Caiyun','https://weatherapi.market.xiaomi.com/wtr-v3/weather/all?'+forecast,data=>{
+    s.fc.caiyun=caiyun(data,h);
+    return {count:s.fc.caiyun.slice(1).filter(finite).length,last:h};
+  });
   for(const [id,code] of Object.entries({c0:131,c2:332,c6:150,c4:265,c10:307,c3:191}))
     queue('Traffic · '+PLACES[id][0],'https://jiaotong.baidu.com/trafficindex/city/details?cityCode='+code,x=>traffic(x,s,id));
   const weekly=[],updateHeat=!previous?.heat||previous.heat.h<passTime(h);

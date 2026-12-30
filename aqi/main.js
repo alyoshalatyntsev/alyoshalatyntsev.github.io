@@ -1,19 +1,18 @@
-import {$,state as S,fmt,stamp,esc,hour,get,options} from './shared.js';
+import {$,state as S,fmt,stamp,esc,hour,get,options} from './shared.js?v=10';
 import {HIDDEN,SECOND,readout,us} from './core/model.mjs';
 import {PLACES} from './core/places.mjs';
 import {latest,readIssue} from './data.js?v=5';
-import {setupCharts,renderChart} from './charts.js?v=8';
-import {initMap,renderMap} from './network.js?v=7';
-import {initScores,renderScores} from './accuracy.js?v=7';
-import {issueCharts} from './timelines.js';
-import {renderAtlas} from './maps.js?v=6';
+import {setupCharts,renderChart} from './charts.js?v=10';
+import {initScores,renderScores} from './accuracy.js?v=10';
+import {issueCharts} from './timelines.js?v=10';
+import {renderAtlas} from './maps.js?v=10';
 let rawURL,displayHour;
 S.places=PLACES;
 function notify(msg){$('notice').hidden=!msg;$('notice').textContent=msg}
 async function loadReplay(){
  if(S.replay)return;
- const [replay,results]=await Promise.all([get('./replay.json'),get('./results.json')]);
- S.results=results;const runs={},city={};
+ const replay=await get('./replay.json');
+ const runs={},city={};
  for(const {h,at,fc,cn,pm} of replay){
    runs[h]={at:Date.parse(at+':00+08:00'),fc,mode:'replay'};
    city[h]={us:us(pm),pm,cn};
@@ -55,7 +54,8 @@ function sources(){
  if(rawURL)URL.revokeObjectURL(rawURL);
  rawURL=URL.createObjectURL(new Blob([JSON.stringify(r)],{type:'application/json'}));
  $('raw').href=rawURL;$('raw').download='Beijing-'+r.h+'.json';
- $('sourceNote').textContent=r.count+' locations with PM₂.₅ · '+Object.keys(r.grid).length+' forecast grid locations';
+ $('sourceNote').textContent=stamp(r.at/hour)+' · '+r.count+' locations with PM₂.₅ · '+Object.keys(r.grid).length+' forecast grid locations'+
+   (r.status.IQAir?.ok?' · '+r.status.IQAir.count+' IQAir forecasts from the '+stamp(r.status.IQAir.last)+' update':'');
  const missing=Object.entries(r.status).filter(([,v])=>!v.ok);
  $('missingFeeds').hidden=!missing.length;
  $('missingFeeds').textContent=missing.map(([name,v])=>name+' ('+v.reason+')').join(' · ');
@@ -76,7 +76,6 @@ function explain(){
 }
 function showIssue(){
  sources();
- if(S.geo)renderMap(true);
  explain();
  issueCharts();
  renderAtlas();
@@ -97,9 +96,8 @@ async function refresh(){
    const needsIssue=S.new.latest&&S.new.h!==S.fresh?.h;
    if(needsIssue)$('saved').disabled=true;
    // Ancillary assets should never prevent the forecast chart from rendering.
-   const [archive,geo,outlines,issue]=await Promise.all([
+   const [archive,outlines,issue]=await Promise.all([
      loadReplay().then(()=>true).catch(()=>false),
-     S.geo||get('./map.json').catch(()=>null),
      S.outlines||get('./outlines.json').catch(()=>null),
      needsIssue?(recovered||readIssue(S.new.h).catch(()=>null)):S.fresh
    ]);
@@ -107,36 +105,34 @@ async function refresh(){
      const match=issue?.at===S.new.runs[S.new.h]?.at?issue:null;
      if(!S.snapshot||S.snapshot===S.fresh||!S.new.runs[S.snapshot.h])S.snapshot=match;
      S.fresh=match;
-     if(!match&&$('notice').hidden)notify('The forecast is available. The detailed map file could not be loaded.');
+     if(!match)notify('The forecast is available. The detailed map file could not be loaded.');
    }
    $('dataset').querySelector('[data-v="replay"]').disabled=!archive;
-   $('accuracy').hidden=!archive;
-   if(archive)renderScores();
+   $('accuracy').hidden=!archive&&!S.new.latest;
+   renderScores();
+   $('atlas').hidden=!S.snapshot||!outlines;
    $('network').hidden=!S.snapshot;
    $('model').hidden=!S.new.latest;
    $('explain').hidden=$('model').querySelector('details').hidden=!S.snapshot;
    if(S.snapshot){
-     const newMap=(!S.geo&&geo)||(!S.outlines&&outlines);
-     S.geo=geo;S.outlines=outlines;
-     $('atlas').hidden=!outlines;
-     $('map').closest('.mapbox').hidden=!geo;
-     $('network').querySelector('.selectors').hidden=!geo;
+     const newMap=!S.outlines&&outlines;
+     S.outlines=outlines;
+     $('coverageMaps').hidden=!outlines;
      if(previous!==S.snapshot||newMap){
        showIssue();
        if(!previous&&outlines&&location.hash==='#atlas'&&window.scrollY===0)$('atlas').scrollIntoView();
      }
      else if(high!==S.new.h||oldBoard!==S.new)sources();
    }
-   if(!archive||!geo||!outlines)notify('Some archived data or map files could not be loaded. Try refreshing.');
+   if(!archive||!outlines)notify('Some archived data or map files could not be loaded. Try refreshing.');
  }catch{
    $('loading').hidden=true;
    notify(initial?'Could not load the readings. Please reload the page.':'Refresh failed. The previous issue remains in view.');
  }finally{$('reload').disabled=false;$('saved').disabled=false}
 }
 
-setupCharts();initScores();initMap();
+setupCharts();initScores();
 $('explainHour').oninput=explain;
-S.showChart=()=>{renderChart();$('forecast').scrollIntoView({block:'start'})};
 $('reload').onclick=refresh;
 $('saved').onchange=async e=>{
  const h=Number(e.target.value);
@@ -153,10 +149,10 @@ $('saved').onchange=async e=>{
 let timer;
 window.addEventListener('resize',()=>{
  clearTimeout(timer);
- timer=setTimeout(()=>{renderChart();renderScores();if(S.geo)renderMap();if(S.snapshot)issueCharts()},110);
+ timer=setTimeout(()=>{renderChart();renderScores();if(S.snapshot)issueCharts()},110);
 });
 function poll(){
- if(!document.hidden&&!$('lines').open&&(!S.fresh||(S.data==='live'&&S.cursor===S.end)))refresh();
+ if(!document.hidden&&(!S.fresh||(S.data==='live'&&S.cursor===S.end)))refresh();
 }
 setInterval(poll,300000);
 document.addEventListener('visibilitychange',poll);

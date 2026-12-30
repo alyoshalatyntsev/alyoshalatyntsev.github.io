@@ -27,6 +27,7 @@ export function merge(board,s){
   for(const [h,a] of Object.entries(s.ground)){
     if(finite(a.ZBAA?.wind))(city[h]??={}).ground=a.ZBAA.wind;
   }
+  if(finite(s.iqair?.us))(city[s.iqair.h]??={}).iqair=s.iqair.us;
   runs[s.h]??={at:s.at,fc:s.fc,mode:s.mode,obsHour:s.obsHour,count:s.count,failed:Object.values(s.status).filter(x=>!x.ok).length,
     errors:failedFeeds(s.status)};
   const history=limit(board?.drivers||{},high-24*7);

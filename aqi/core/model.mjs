@@ -1,6 +1,6 @@
 import {PLACES} from './places.mjs';
 
-export const VERSION = 'North 1.0';
+export const VERSION = 'Astra 3';
 export const finite=Number.isFinite;
 export const clamp=(n,lo,hi)=>Math.min(hi,Math.max(lo,n));
 export const round=n=>finite(n)?Math.round(n*10)/10:null;

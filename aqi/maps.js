@@ -1,6 +1,6 @@
-import {$,state as S,hour,finite,fmt,day,stamp,esc,clamp,get} from './shared.js';
+import {$,state as S,hour,finite,fmt,day,stamp,esc,clamp,get} from './shared.js?v=10';
 import {xy} from './core/model.mjs';
-import {levels,cellsAt,windsAt,compareHours,voronoi} from './core/wind.mjs';
+import {levels,cellsAt,windsAt,compareHours,voronoi,mixingHeight} from './core/wind.mjs?v=10';
 
 const blue='#226ec5',orange='#d66725',green='#108762',ink='#172e42',grey='#8996a2';
 const aqi=['#80d9a1','#f5e878','#f9b169','#ec7774','#b489ba','#a5556b'];
@@ -18,6 +18,9 @@ const label=(x,y,n,anchor='middle')=>'<text x="'+f(x)+'" y="'+f(y)+'" text-ancho
 const swatch=(color,label,square=false)=>'<span class="key"><i style="background:'+color+'" class="'+(square?'square':'')+'"></i>'+esc(label)+'</span>';
 const scale=(arr,labels)=>arr.map((c,i)=>swatch(c,labels[i],true)).join('');
 const size=540;
+const landPaths=[],canvas=document.createElement('canvas').getContext('2d');
+const onLand=(x,y)=>landPaths.some(path=>canvas.isPointInPath(path,x,y));
+let zoom=1,center=[270,270];
 
 function view(radius,lat=cy,lon=cx){
   const k=size/(2*radius);
@@ -37,6 +40,7 @@ function basemaps(){
   let defs='';
   for(const [id,v] of Object.entries({region,city,near})){
     const lines=S.outlines.region.map(line=>ringD(line,v));
+    if(id==='region')landPaths.push(...lines.map(d=>new Path2D(d)));
     const land=lines.map(d=>'<path d="'+d+'"/>').join('');
     // At city scale the coarse provincial outline would double the district border.
     const districts=id==='city'?S.outlines.beijing.map(line=>'<path d="'+ringD(line,v)+'"/>').join(''):'';
@@ -48,8 +52,8 @@ function basemaps(){
   }
   $('mapDefs').innerHTML=defs;
 }
-function frame(title,body,area='region'){
-  return '<svg role="img" aria-label="'+esc(title)+'" viewBox="0 0 540 540"><use href="#land-'+area+'"/>'+body+'</svg>';
+function frame(title,body,area='region',bounds='0 0 540 540'){
+  return '<svg role="img" aria-label="'+esc(title)+'" viewBox="'+bounds+'"><use href="#land-'+area+'"/>'+body+'</svg>';
 }
 function rings(v){
   return [300,600].map(d=>'<circle cx="270" cy="270" r="'+f(v.k*d)+'" stroke="#88969b" stroke-dasharray="4 4" fill="none"/>'
@@ -90,40 +94,68 @@ function pair(id,title,legend,points,when,zoom='city'){
     (zoom==='city'?panel('city',city,'Beijing municipality'):panel('near',near,'Within 300 km of Beijing'))+'</div></div>';
 }
 
-// Neighbouring hours and different wind heights often use the same sites.
-// Recompute the cell edges only when the set of locations changes.
+// Sites in the centre of Beijing are only a few pixels apart at regional
+// scale. Fit numbers into their own polygons and reveal more as we zoom.
 const polygons=new Map();
-function mosaic(cells){
+function labelPosition(poly,p,scale,occupied){
+  const halfW=(String(p.aqi).length*4+1)*scale,halfH=6.5*scale;
+  const mid=poly.reduce(([x,y],[u,v])=>[x+u/poly.length,y+v/poly.length],[0,0]);
+  const candidates=[mid,[p.x,p.y],...poly.map(([x,y])=>[(mid[0]+x)/2,(mid[1]+y)/2])];
+  for(const [x,y] of candidates){
+    if(Math.abs(x-center[0])+halfW>size/(2*zoom)||Math.abs(y-center[1])+halfH>size/(2*zoom))continue;
+    if(Math.hypot(x-270,y-270)>600*region.k-halfH||!onLand(x,y))continue;
+    if(occupied.some(([u,v,w,h])=>Math.abs(u-x)<w+halfW&&Math.abs(v-y)<h+halfH))continue;
+    // The clipping routine keeps clockwise screen order. A whole text
+    // rectangle fits if its nearest corner is inside every half-plane.
+    if(poly.every(([u,v],i)=>{
+      const [a,b]=poly[(i+1)%poly.length],dx=a-u,dy=b-v;
+      return dx*(y-v)-dy*(x-u)>=Math.abs(dx)*halfH+Math.abs(dy)*halfW;
+    })){
+      occupied.push([x,y,halfW,halfH]);
+      return [x,y];
+    }
+  }
+}
+
+function mosaic(cells,occupied,scale){
   const sites=new Map();
   for(const p of cells){
-    if(!region.inside(p))continue;
-    sites.set(p.lat+','+p.lon,{...p,x:region.x(p.lon),y:region.y(p.lat)});
+    if(region.inside(p))sites.set(p.lat+','+p.lon,{...p,x:region.x(p.lon),y:region.y(p.lat)});
   }
   const pts=Array.from(sites.values());
-  if(!pts.length)return '';
+  if(!pts.length)return {field:'',numbers:''};
   const key=Array.from(sites.keys()).join('|');
   let shapes=polygons.get(key);
   if(!shapes){
-    shapes=voronoi(pts,size).map(poly=>poly.length<3?'':'M'+poly.map(([x,y])=>f(x)+' '+f(y)).join('L')+'Z');
-    if(polygons.size>=50)polygons.delete(polygons.keys().next().value);
+    shapes=voronoi(pts,size).map(poly=>({poly,d:'M'+poly.map(([x,y])=>x.toFixed(3)+' '+y.toFixed(3)).join('L')+'Z'}));
+    if(polygons.size>=24)polygons.delete(polygons.keys().next().value);
     polygons.set(key,shapes);
   }
-  const paths=pts.map((p,i)=>{
+  let paths='',numbers='';
+  pts.forEach((p,i)=>{
+    const {poly,d}=shapes[i];
+    if(poly.length<3)return;
     const col=ranges(p.aqi,[50,100,150,200,300],aqi);
     const tip=p.name+' · US AQI '+p.aqi+' · '+fmt(p.pm)+' µg/m³ · '+p.source;
-    return shapes[i]?'<path class="aqiCell" data-site="'+esc(p.id)+'" data-aqi="'+p.aqi+'" data-source="'+p.source+'" data-tip="'+esc(tip)+'" d="'+shapes[i]+'" fill="'+col+'"/>':'';
-  }).join('');
-  return '<g clip-path="url(#windCircle)"><g clip-path="url(#windLand)">'+paths+'</g></g>';
+    paths+='<path class="aqiCell" data-site="'+esc(p.id)+'" data-aqi="'+p.aqi+'" data-source="'+p.source+'" data-tip="'+esc(tip)+'" d="'+d+'" fill="'+col+'"/>';
+    const pos=labelPosition(poly,p,scale,occupied);
+    if(pos)numbers+=label(...pos,p.aqi);
+  });
+  return {field:'<g clip-path="url(#windCircle)"><g clip-path="url(#windLand)">'+paths+'</g></g>',
+    numbers:'<g class="cellValues" style="--label-size:'+14*scale+'px">'+numbers+'</g>'};
 }
-function arrow(p){
-  const x=region.x(p.lon),y=region.y(p.lat);
+function arrow(p,level,paired,scale,occupied){
   const angle=(p.bearing??0)*Math.PI/180;
-  const space=(start,delta)=>delta>0?(size-start-3)/delta:delta<0?(3-start)/delta:Infinity;
-  const length=Math.max(0,Math.min(49,5+6.7*Math.sqrt(p.wind),space(x,-Math.sin(angle)),space(y,Math.cos(angle))));
+  const side=paired?(level==='w10'?-4.4:4.4):0;
+  const x=region.x(p.lon)+side*Math.cos(angle)*scale,y=region.y(p.lat)+side*Math.sin(angle)*scale;
+  const length=Math.min(36,7+5.4*Math.sqrt(p.wind));
   const variable=!finite(p.bearing)||p.wind<.3;
-  const glyph=variable?'<circle r="4" fill="white"/>':'<path d="M0 0V'+f(length)+'m-4 -6 4 6 4 -6"/>';
-  const tip=p.name+' · '+fmt(p.wind,2)+' m/s'+(variable?(p.wind<.3?' · Calm':' · Variable'):' from '+p.bearing+'°');
-  return '<g data-tip="'+esc(tip)+'" class="windArrow" transform="translate('+f(x)+' '+f(y)+') rotate('+(p.bearing??0)+')" fill="none" stroke="#172e42" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">'+glyph+'</g>';
+  const glyph=variable?'<circle r="3" fill="white"/>':'<path d="M0 0V'+f(length)+'m-3.5 -5 3.5 5 3.5 -5"/>';
+  const dx=variable?0:-Math.sin(angle)*length*scale,dy=variable?0:Math.cos(angle)*length*scale;
+  occupied.push([x+dx/2,y+dy/2,Math.abs(dx)/2+4*scale,Math.abs(dy)/2+4*scale]);
+  const tip=p.name+' · '+levels[level].label+' · '+fmt(p.wind,2)+' m/s'+(variable?(p.wind<.3?' · Calm':' · Variable'):' from '+p.bearing+'°')+
+    (finite(p.height)?' · Mixing height '+fmt(p.height,0)+' m':'');
+  return '<g data-tip="'+esc(tip)+'" data-level="'+level+'" class="windArrow" transform="translate('+x+' '+y+') scale('+scale+') rotate('+(p.bearing??0)+')" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><g stroke="white" stroke-width="4.6" opacity=".8">'+glyph+'</g>'+glyph+'</g>';
 }
 
 let timer,prior,selectedHour=0,paint;
@@ -144,30 +176,33 @@ function drawWind(){
   const checked=windLevels(),host=$('windPanels');
   host.classList.toggle('single',!gap);
   host.style.setProperty('--hours',offsets.length);
-  host.style.setProperty('--levels',checked.length);
+  $('fullMap').hidden=zoom===1;
   $('windBack').disabled=selectedHour===-24;
   $('windNext').disabled=selectedHour===24;
   $('windStamp').textContent=stamp(s.h+selectedHour);
   $('windHour').setAttribute('aria-valuetext',stamp(s.h+selectedHour));
   const current=s.h===Math.floor(Date.now()/hour);
   $('windReset').textContent=current?'Now':'Issue hour';
+  const scale=(offsets.length===1&&innerWidth>620?0.7:1)/zoom,span=size/zoom;
+  const bounds=[center[0]-span/2,center[1]-span/2,span,span].join(' ');
   host.innerHTML=offsets.map(offset=>{
-    const h=s.h+offset,cells=cellsAt(s,h),field=mosaic(cells);
-    const source=offset>0?'Forecast':offset===0?(current?'Now · Measured':'Issue hour · Measured'):'Measured';
+    const h=s.h+offset;
+    // A delayed observation still belongs to its original hour.
+    const measuredAt=offset===0&&finite(s.obsHour)&&s.obsHour<h?s.obsHour:h;
+    const cells=cellsAt(s,measuredAt),bj=cells.find(p=>p.id==='c0');
+    const source=offset>0?'Forecast':measuredAt===h?'Measured':'AQI measured '+stamp(measuredAt);
     const title=stamp(h)+' · '+(cells.length?source:'No AQI data');
-    const bj=cells.find(p=>p.id==='c0');
-    const cityMark='<circle cx="270" cy="270" r="9" stroke="#172e42" fill="none" stroke-dasharray="3 2" stroke-width="1.8" pointer-events="none"/>'+
-      label(256,263,'Beijing'+(bj?' '+bj.aqi:''),'end');
-    const layers=checked.map(level=>{
-      const points=windsAt(s,h,level,S.windHistory).filter(region.inside);
-      const arrows=points.map(arrow).join('');
-      const note=points.length?'':level==='airport'&&offset>0?' · Observations only':' · Unavailable';
-      const name=levels[level].label+note;
-      const body=field+'<use href="#lines-region" pointer-events="none"/>'+arrows+cityMark;
-      return '<div class="windPane" data-level="'+level+'"><small>'+name+'</small>'+
-        frame(name+' · '+title+(bj?' · Beijing US AQI '+bj.aqi:''),body)+'</div>';
-    }).join('');
-    return '<div class="windColumn" data-offset="'+offset+'"'+(offset===selectedHour?' aria-current="time"':'')+'><div class="windDate">'+title+'</div><div class="windLayers">'+layers+'</div></div>';
+    const height=mixingHeight(s,h);
+    const caption='Beijing US AQI '+(bj?.aqi??'—')+' · Mixing height '+(finite(height)?fmt(height,0)+' m':'—');
+    const occupied=[],arrows=checked.flatMap(level=>windsAt(s,h,level,S.windHistory).filter(region.inside).map(p=>{
+      p.height=mixingHeight(s,h,p.id);
+      return arrow(p,level,checked.length>1,scale,occupied);
+    })).join('');
+    const {field,numbers}=mosaic(cells,occupied,scale);
+    const mark='<circle cx="270" cy="270" r="'+(6*scale)+'" stroke="#172e42" fill="white" fill-opacity=".72" stroke-width="'+(2*scale)+'" data-tip="'+esc(caption)+'"/>';
+    const body=field+'<use href="#lines-region" opacity="'+(.48/zoom)+'" pointer-events="none"/>'+numbers+mark+arrows;
+    return '<div class="windColumn" data-offset="'+offset+'"'+(offset===selectedHour?' aria-current="time"':'')+'><div class="windDate">'+title+'</div>'+
+      '<div class="windPane"><small>'+caption+'</small>'+frame(title+' · '+caption,body,'region',bounds)+'</div></div>';
   }).join('');
 }
 function seekWind(t){
@@ -178,11 +213,20 @@ function seekWind(t){
 }
 function initWind(){
   $('windScale').innerHTML='US AQI '+scale(aqi,['0–50','51–100','101–150','151–200','201–300','301+']);
+  $('windPanels').ondblclick=e=>{
+    const svg=e.target.closest('svg');
+    if(!svg||zoom>=32)return;
+    const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+    zoom*=2;
+    const d=size/(2*zoom);
+    center=[p.x,p.y].map(x=>clamp(x,d,size-d));
+    drawWind();
+  };
+  $('fullMap').onclick=()=>{zoom=1;center=[270,270];drawWind()};
   $('windHour').oninput=e=>{stopWind();seekWind(+e.target.value)};
   $('windGap').onchange=()=>{stopWind();seekWind(selectedHour)};
   $('windLevels').onchange=e=>{
     if(e.target.type!=='checkbox')return;
-    if(!windLevels().length)e.target.checked=true;
     seekWind(selectedHour);
   };
   $('windBack').onclick=()=>{stopWind();seekWind(selectedHour-1)};
@@ -254,7 +298,7 @@ function coverage(s){
     const seen=temps.filter(p=>finite(p.temp)).length;
     html+=pair('factoryHeatMap','Nighttime brightness temperature, °C',scale(heat,['≤ 30','30–35','35–40','40–50','50–60','> 60'])+swatch(grey,'Unseen',true),
       temps,day(history.night)+' · '+seen+' of '+sites.length+' sources detected','near');
-  }else html+='<p class="note">This issue has no seven-day satellite record. Both factory maps are in the December graphics below.</p>';
+  }else html+='<p class="note">This issue has no seven-day satellite record.</p>';
   $('coverageMaps').innerHTML=html;
 }
 function tip(e){
@@ -271,8 +315,10 @@ export function renderAtlas(){
   if(!S.snapshot||!S.outlines)return;
   $('atlas').append($('mapTip'));
   $('mapTip').hidden=true;
-  $('atlas').onpointerdown=tip;
-  $('atlas').onpointermove=tip;
-  $('atlas').onpointerleave=()=>{$('mapTip').hidden=true};
+  for(const id of ['atlas','coverageMaps']){
+    $(id).onpointerdown=tip;
+    $(id).onpointermove=tip;
+    $(id).onpointerleave=()=>{$('mapTip').hidden=true};
+  }
   basemaps();windMaps(S.snapshot);coverage(S.snapshot);
 }

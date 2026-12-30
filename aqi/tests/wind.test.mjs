@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {cellsAt,windsAt,compareHours,voronoi} from '../core/wind.mjs';
+import {cellsAt,windsAt,compareHours,voronoi,mixingHeight} from '../core/wind.mjs';
 import {readGrid} from '../core/feeds.mjs';
 import {us} from '../core/model.mjs';
 import {PLACES} from '../core/places.mjs';
@@ -19,10 +19,10 @@ test('measured colours never borrow future concentrations, or missing coordinate
  assert.deepEqual(cellsAt(issue,h).map(p=>[p.source,p.aqi]),[['Measured',0],['Measured',us(45)]]);
  assert.deepEqual(cellsAt(issue,h-3),[]);
 });
-test('future Beijing uses the saved North lead, other cities use hourly CAMS',()=>{
+test('future Beijing uses the saved Astra 3 lead, other cities use hourly CAMS',()=>{
  for(let t=1;t<=24;t++){
    const [beijing,other]=cellsAt(issue,h+t);
-   assert.equal(beijing.aqi,issue.fc.net[t]);assert.equal(beijing.source,'North 1.0');
+   assert.equal(beijing.aqi,issue.fc.net[t]);assert.equal(beijing.source,'Astra 3');
    assert.equal(other.aqi,us(city.pm[t]));assert.equal(other.source,'CAMS');
  }
  assert.deepEqual(cellsAt(issue,h+25),[]);
@@ -55,8 +55,19 @@ test('the collector includes all 24 prior hours at non-central sites',()=>{
  }
  readGrid({latitude:PLACES.c1[1],longitude:PLACES.c1[2],hourly},s,['c1'],'weather');
  assert.equal(Object.keys(s.winds).length,25);
- assert.deepEqual(s.winds[h-24].c1,[1,0,2,90,3,180]);
+ assert.deepEqual(s.winds[h-24].c1,[1,0,2,90,3,180,null]);
  assert.equal(s.winds[h+1],undefined);
+});
+test('mixing heights use prior analyses and the correct future lead at each site',()=>{
+ const s={...issue,analysis:{[h-1]:{pbl:145}},grid:{c0:{pbl:row(240)},c1:{pbl:row(300)}}};
+ assert.equal(mixingHeight(s,h-1),145);
+ assert.equal(mixingHeight(s,h-1,'c1'),null);
+ s.winds={[h-1]:{c1:[2,60,1,90,3,80,440]}};
+ assert.equal(mixingHeight(s,h-1,'c1'),440);
+ assert.equal(mixingHeight(s,h),240);
+ assert.equal(mixingHeight(s,h+24),264);
+ assert.equal(mixingHeight(s,h+7,'c1'),307);
+ assert.equal(mixingHeight(s,h+25),null);
 });
 test('comparison always includes the chosen hour and stays inside the window',()=>{
  for(const step of [1,3,6,12,24]){

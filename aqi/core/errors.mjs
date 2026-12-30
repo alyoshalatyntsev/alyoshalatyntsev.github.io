@@ -30,25 +30,16 @@ export function penalties({runs,city},model){
   return result;
 }
 
-// Integrate over 168 hours by trapezoids. Bridge internal gaps only and
-// require observations for at least 75% of each week, before interpolation.
+// A trailing seven-day mean uses only available scores. No interpolation
+// across collection gaps and no observations from after the plotted hour.
 export function weekly(scores){
-  const points=Object.keys(scores).map(Number);
-  if(!points.length)return {};
-  const filled={...scores},out={};
-  for(let i=1;i<points.length;i++){
-    const a=points[i-1],b=points[i];
-    for(let j=a+1;j<b;j++)filled[j]=scores[a]+(scores[b]-scores[a])*(j-a)/(b-a);
-  }
+  const times=Object.keys(scores).map(Number),out={};
+  if(!times.length)return out;
   let n=0,total=0;
-  for(let t=points[0]+1;t<=points.at(-1);t++){
-    if(valid(scores[t]))n++;
-    total+=(filled[t-1]+filled[t])/2;
-    if(t-points[0]>168){
-      if(valid(scores[t-168]))n--;
-      total-=(filled[t-169]+filled[t-168])/2;
-    }
-    if(t-points[0]>=168&&n>=126)out[t]=Math.max(0,total);
+  for(let t=times[0];t<=times.at(-1);t++){
+    if(valid(scores[t])){n++;total+=scores[t]}
+    if(valid(scores[t-168])){n--;total-=scores[t-168]}
+    if(t-times[0]>=167&&n>=126&&valid(scores[t]))out[t]=Math.max(0,total/n);
   }
   return out;
 }

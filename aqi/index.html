@@ -4,22 +4,31 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Beijing air quality</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="./style.css?v=8">
-<script type="module" src="./main.js?v=8"></script>
+<link rel="stylesheet" href="./style.css?v=10">
+<script type="module" src="./main.js?v=10"></script>
 </head>
 <body>
 <main class="wrap">
+<h1>Beijing air quality</h1>
 <div id="notice" role="status" hidden></div>
 <section id="forecast" aria-label="Beijing AQI" hidden>
-<div class="tools">
+<div id="chartWorkspace">
+<div class="tools" id="chartTools">
 <div class="tabs" id="panel"><button data-v="both">Both</button><button data-v="us">US AQI</button><button data-v="cn">China AQI</button></div>
 <div class="tabs" id="horizon"><button data-v="7">7 hours</button><button data-v="24">24 hours</button><button data-v="custom">Custom</button></div>
 <label id="customWrap" hidden>Hours <input id="custom" type="number" min="1" max="24" value="12"></label>
 <div class="grow"></div>
 <button class="subtle" id="reset">Reset</button>
-<button id="edit"><svg viewBox="0 0 24 24"><path d="M3 6h6m4 0h8M3 18h10m4 0h4M9 3v6m8 6v6M3 12h2m4 0h12M5 9v6"/></svg> Edit lines</button>
+<button id="edit" aria-expanded="false" aria-controls="lines"><svg viewBox="0 0 24 24"><path d="M3 6h6m4 0h8M3 18h10m4 0h4M9 3v6m8 6v6M3 12h2m4 0h12M5 9v6"/></svg> Edit lines</button>
 </div>
-<div id="guide" hidden></div>
+<aside id="lines" aria-labelledby="linesTitle" hidden>
+<div class="heading"><h2 id="linesTitle">Edit lines</h2><button class="icon" id="closeLines" aria-label="Close line editor">×</button></div>
+<div id="lineOptions"></div>
+<h3><label for="stationSearch">Station overlays</label></h3>
+<input id="stationSearch" type="search" placeholder="Search stations or city names">
+<div id="stationOptions"></div>
+</aside>
+<div id="chartArea">
 <div id="charts"></div>
 <div class="timeline" role="group" aria-label="Forecast issue interval in Beijing time">
 <button id="play" class="icon" aria-label="Play through hours" title="Play through hours">▶</button>
@@ -36,55 +45,20 @@
 <label>Every <select id="stride"><option value="1" selected>hour</option><option value="2">2 h</option><option value="3">3 h</option><option value="6">6 h</option><option value="12">12 h</option><option value="24">24 h</option></select></label>
 <div class="stamp"><span id="asof" title="Latest update in Beijing time"></span><button class="icon" id="reload" title="Check for new data" aria-label="Check for new data"><svg viewBox="0 0 24 24"><path d="M20 6v6h-6M20 12a8 8 0 1 0-2 5"/></svg></button></div></div>
 <div id="chartNote" class="note"></div>
+</div>
+</div>
 </section>
-<section id="accuracy" aria-label="Forecast error by lead time" hidden>
-<div class="tools"><div class="tabs" id="scoreMode"><button data-v="archive">Archive test</button><button data-v="live">Live forecasts</button></div><label>Measure <select id="metric"><option value="mae">Mean absolute error</option><option value="bias">Mean signed error</option><option value="rmse">Root mean square error</option></select></label>
-</div>
-<p id="scoreCaption"></p><div id="scoreLegend" class="legend"></div><div id="scorePlot"></div>
-<div class="graph">
-<div class="graphhead"><h2>Hourly forecast error</h2><small>1 = reference error</small></div>
-<div class="legend switches" id="performanceKeys"></div>
-<div class="plot" id="hourlyErrors" aria-label="Hourly forecast error, relative to reference"></div>
-</div>
-<div class="graph">
-<div class="graphhead"><h2>Seven-day total</h2><small>168 = reference error</small></div>
-<div class="plot" id="weekErrors" aria-label="Rolling seven-day forecast error"></div>
-</div>
-<details><summary>How errors are calculated</summary><p class="note" id="testNote"></p>
-<p class="note prose">The two time series use the original scoring rule. Convert each forecast and observation back to equivalent PM₂.₅, divide the difference by the reference error for that lead and square it. Average the available forecasts within 1–6 and 7–12 hours, then give each available band equal weight. Each line uses its own available hours. Lower is better.</p>
-<p class="note prose">Caiyun and 2345 Tianqi use the city’s China AQI, which can reflect other pollutants. All other lines use the city’s PM₂.₅ converted to US AQI, including the IQAir comparison. The original IQAir graphic used its own measurements.</p>
-<p class="note prose">The seven-day total connects gaps between readings with straight lines and requires at least 126 scored hours in the week. The chart ends at the last qualifying week. Select a model in the legend to show or hide its line.</p></details>
-</section>
-<section id="network" aria-label="Monitoring network" hidden>
-<div class="tools selectors"><label>Layer <select id="layer"><option value="obs">Measurements</option><option value="grid">Forecast grid</option><option value="ground">Airport weather</option><option value="traffic">Road traffic</option><option value="fires">Satellite heat</option></select></label><select aria-label="Variable" id="variable"></select>
-<label id="areaLabel">Area <select id="area"><option value="all">Northern China</option><option value="close">Within 200 km</option><option value="bj">Beijing area</option></select></label>
-<label id="mapHourLabel">Time <select id="mapHour"></select></label>
-</div>
-<p id="networkNote" class="note"></p>
-<div class="mapbox"><div id="map"></div><aside>
-<input id="query" type="search" list="locations" placeholder="Find a location or code" aria-label="Search locations" autocomplete="off">
-<datalist id="locations"></datalist>
-<div id="inspector" aria-live="polite"></div>
-</aside></div>
-<div id="sources" class="tools"><label>Saved issue <select id="saved"></select></label>
-<div class="grow"></div><a id="raw" class="button" download>Download full issue</a></div>
-<div class="graph">
-<div class="graphhead"><h2>Pollution, activity and weather</h2><small>7-day mean = 100</small></div>
-<div class="legend switches" id="factorsKeys"></div>
-<div class="plot" id="driverPlot" aria-label="Pollution, activity and weather relative to their seven-day means"></div>
-</div>
-<div id="atlas" class="graph" hidden>
+<section id="atlas" aria-labelledby="windTitle" hidden>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs id="mapDefs"></defs></svg>
-<div class="tools" id="windLevels" role="group" aria-label="Wind levels">
-<label><input type="checkbox" value="w10" checked>10 m</label>
-<label><input type="checkbox" value="w100" checked>100 m</label>
-<label><input type="checkbox" value="w850">850 hPa</label>
-<label><input type="checkbox" value="airport">Airports</label>
-<div class="grow"></div>
+<div class="heading">
+<h2 id="windTitle">Air quality and wind</h2>
+<div class="tools">
+<label>Saved issue <select id="saved"></select></label>
 <label>Compare <select id="windGap">
 <option value="0">Single hour</option>
 <option value="1">±1 h</option><option value="3" selected>±3 h</option><option value="6">±6 h</option>
 <option value="12">±12 h</option><option value="24">±24 h</option></select></label>
+</div>
 </div>
 <div class="tools" id="windTime">
 <button id="windPlay" class="icon" aria-label="Play wind maps">▶</button>
@@ -94,50 +68,62 @@
 <button id="windNext" class="icon" aria-label="Next wind hour">+</button>
 <button id="windReset">Issue hour</button>
 </div>
+<div class="tools" id="windKeys">
 <div class="legend mapKeys" id="windScale"></div>
-<div id="windPanels"></div>
-<p class="note">Arrows point downwind. Circles indicate calm or variable wind. Forecast colours use North 1.0 in Beijing and CAMS elsewhere.</p>
-<div id="coverageMaps"></div>
-<div id="mapTip" class="hoverbox" hidden></div>
+<div id="windLevels" class="tools" role="group" aria-label="Wind arrows">
+<label><input type="checkbox" value="w10" checked><span class="arrowKey">➜</span>10 m</label>
+<label><input type="checkbox" value="w100" checked><span class="arrowKey">➜</span>100 m</label>
 </div>
-<div class="graph">
+<button id="fullMap" hidden>Full map</button>
+</div>
+<div id="windPanels"></div>
+<p class="note">Arrows point downwind. Longer arrows mean stronger winds. Tap for local values or double-click to zoom all maps.</p>
+<div id="mapTip" class="hoverbox" hidden></div>
+</section>
+<section id="accuracy" aria-labelledby="errorsTitle" hidden>
+<div class="heading">
+<h2 id="errorsTitle">Errors</h2>
+<div class="tools">
+<div class="tabs" id="errorPeriod" role="group" aria-label="Error averaging"><button data-v="hourly">Hourly</button><button data-v="week">7-day average</button></div>
+<div class="tabs" id="scoreMode" role="group" aria-label="Forecast sample"><button data-v="live">Recent</button><button data-v="archive">Archive replay</button></div>
+</div>
+</div>
+<div class="legend switches" id="performanceKeys"></div>
+<div class="plot" id="errorPlot" aria-label="Hourly forecast error relative to reference"></div>
+<details><summary>How errors are calculated</summary>
+<p class="note prose">Lower is better. A score of 1 matches the reference error. Each hourly score uses forecasts made 1–12 hours earlier. We convert the forecast and observation to equivalent PM₂.₅, divide the difference by the reference error for that lead and square it. We average the available scores within 1–6 and 7–12 hours, then weight each available band equally.</p>
+<p class="note prose">Caiyun and 2345 Tianqi are scored against Beijing’s China AQI. The other models, including IQAir, are scored against Beijing’s hourly PM₂.₅ converted to US AQI. The rolling seven-day mean requires at least 126 hourly scores in the preceding 168 hours. Missing scores are skipped.</p>
+<p class="note prose">In the archive, Astra 3 and Upwind were run retrospectively. Other forecasts were recorded at the time.</p>
+</details>
+</section>
+<section id="network" aria-label="Measurements and data sources" hidden>
+<div class="graphhead"><h2>Pollution, activity and weather</h2><small>7-day mean = 100</small></div>
+<div class="legend switches" id="factorsKeys"></div>
+<div class="plot" id="driverPlot" aria-label="Pollution, activity and weather relative to their seven-day means"></div>
+<div id="coverageMaps"></div>
+<div class="graph" id="failureReport">
 <div class="graphhead"><h2>Failed data requests per run</h2><small id="failureTime"></small></div>
+<p id="failureSummary" class="note"></p>
 <div class="legend switches" id="failuresKeys"></div>
 <div class="plot" id="failurePlot" aria-label="Failed data requests by source group"></div>
 </div>
 <details><summary>Data sources and units</summary>
 <p id="sourceNote"></p>
+<a id="raw" class="button" download>Download full issue</a>
 <p id="missingFeeds" class="note" hidden></p>
 <p class="note">The list covers the last 45 days. <a href="https://github.com/alyoshalatyntsev/alyoshalatyntsev.github.io/tree/aqi-data/issues">All saved forecasts</a> · <a href="https://github.com/alyoshalatyntsev/alyoshalatyntsev.github.io/actions/workflows/aqi.yml">Collection log</a></p>
 <div class="prose">
-<p>City and station measurements come from CNEMC and Beijing MEMC via <a href="https://quotsoft.net/air/">QuotSoft</a>. US AQI here means the hourly PM₂.₅ reading mapped through the <a href="https://www.epa.gov/aqs">EPA</a> breakpoints. It is a proxy for comparison, distinct from an official daily AQI or NowCast. China AQI is the published multi-pollutant index. The Chinese forecast comes from <a href="https://tianqi.2345.com/air-54511.htm">2345 Tianqi</a>.</p>
+<p>City and station measurements come from CNEMC and Beijing MEMC via <a href="https://quotsoft.net/air/">QuotSoft</a>. US AQI here means the hourly PM₂.₅ reading mapped through the <a href="https://www.epa.gov/aqs">EPA</a> breakpoints. It is a proxy for comparison, distinct from an official daily AQI or NowCast. China AQI is the published multi-pollutant index. <a href="https://www.iqair.com/air-quality/china/beijing/beijing">IQAir</a> reports its own US AQI and hourly forecasts. Caiyun via Xiaomi Weather and <a href="https://tianqi.2345.com/air-54511.htm">2345 Tianqi</a> supply China AQI forecasts.</p>
 <p>Air composition uses the <a href="https://atmosphere.copernicus.eu/">Copernicus Atmosphere Monitoring Service</a> global forecast via <a href="https://open-meteo.com/en/docs/air-quality-api">Open-Meteo</a>. Meteorological forecasts and 100 m wind analyses are from <a href="https://open-meteo.com/">Open-Meteo</a>. Data are adapted under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Airport reports come from <a href="https://aviationweather.gov/">NOAA Aviation Weather</a>. Surface wind on the chart is measured at Beijing Capital Airport.</p>
 <p><a href="https://jiaotong.baidu.com/">Baidu Maps</a> provides traffic conditions. <a href="https://firms.modaps.eosdis.nasa.gov/active_fire/">NASA FIRMS</a> supplies VIIRS thermal detections. The satellite map covers 24 hours. A recurring heat source is a 0.02° cell detected on at least five days in a week, including three nights. These may be factories. Brightness is the highest nighttime satellite pixel temperature. Clouds can hide a source.</p>
-<p>Each line in the activity chart uses its available readings from the past week. A city or heat source 150 km from Beijing has 37% of the weight of one in the centre. Factory heat uses the strongest pass per recurring cell each night. Other daytime heat sums the remaining daytime detections. Wind, humidity and mixing height use the Beijing weather grid. North 1.0 has no direct weights for traffic, heat or gases.</p>
-<p>Each Voronoi cell takes its colour from the nearest plotted site. Before and at the issue hour it shows measured surface PM₂.₅ converted to US AQI. Later cells use city forecasts. The air quality colours stay at ground level when you change the wind height. The arrows show Open-Meteo winds at 10 m and 100 m above ground or on the 850 hPa pressure surface, whose height varies. Airport winds are observations only. Tap a cell or arrow for its value.</p>
-<p>For the first three runs on 30 December, missing historical winds were filled in later from Open-Meteo. The original national weather network and regional warning coverage appear in the archived graphics. DataV supplied the original map outlines. The interactive map uses Natural Earth.</p>
-<p>Earlier forecasts and comparative models come from the <a href="./old/interactive/">original Beijing AQI project</a> and its archived logs. IQAir, Caiyun and the earlier neural networks are historical series. The chart layout follows the original project’s adaptation of Our World in Data.</p></div>
+<p>Each line in the activity chart uses its available readings from the past week. A city or heat source 150 km from Beijing has 37% of the weight of one in the centre. Factory heat uses the strongest pass per recurring cell each night. Other daytime heat sums the remaining daytime detections. Wind, humidity and mixing height use the Beijing weather grid. Astra 3 has no direct weights for traffic, heat or gases.</p>
+<p>Each Voronoi cell shows the US AQI of the nearest site. The maps use measured PM₂.₅ through the issue hour, then Astra 3 for Beijing and CAMS for other cities. Arrows show Open-Meteo winds at 10 and 100 m above ground. Circles indicate calm or variable wind. Mixing height is the modelled atmospheric boundary layer height in metres. The value above each map is for Beijing.</p>
+<p>For the first three runs on 30 December, missing historical winds were filled in later from Open-Meteo. Map outlines come from DataV. Earlier forecasts come from the original Beijing AQI project. The chart layout follows the original project’s adaptation of Our World in Data.</p></div>
 </details>
 </section>
-<details id="originals">
-<summary>Original graphics · December 2026</summary>
-<p class="note">These images show the dates printed on them. “Now” refers to the time each graphic was saved.</p>
-<img src="./old/chart.png" alt="28 December · AQI and wind forecasts against measurements" width="1690" height="1690" loading="lazy">
-<img src="./old/score_iqair.png" alt="28 December · IQAir and other forecasts scored by hour" width="1690" height="689" loading="lazy">
-<img src="./old/error_week.png" alt="28 December · weekly forecast error" width="1690" height="702" loading="lazy">
-<img src="./old/drivers.png" alt="25 December · pollution, activity and weather" width="1690" height="988" loading="lazy">
-<img src="./old/wind_maps.png" alt="7 December · wind and AQI map panels" width="2080" height="1534" loading="lazy">
-<img src="./old/station_map.png" alt="28 December · air quality stations" width="1800" height="1080" loading="lazy">
-<img src="./old/weather_map.png" alt="28 December · national weather stations" width="1800" height="1080" loading="lazy">
-<img src="./old/model_map.png" alt="28 December · weather model grid" width="1800" height="1080" loading="lazy">
-<img src="./old/activity_map.png" alt="28 December · traffic and warning coverage" width="1800" height="1080" loading="lazy">
-<img src="./old/hotspots_map.png" alt="28 December · thermal detections" width="1800" height="1080" loading="lazy">
-<img src="./old/factory_map.png" alt="28 December · recurring heat sources and nearby air quality stations" width="1800" height="1080" loading="lazy">
-<img src="./old/factory_heat_map.png" alt="28 December · nighttime brightness temperatures" width="1800" height="1080" loading="lazy">
-<img src="./old/errors.png" alt="7 December · logging errors by source" width="1690" height="676" loading="lazy">
-</details>
 <section id="model" aria-label="Forecast model" hidden>
-<p class="prose"><strong>North 1.0</strong> is the main US AQI forecast. It starts with Beijing’s latest PM₂.₅ measurement. For each of the next 24 hours it traces the wind backwards to estimate where the air will come from. It gives more weight to monitors closer to that point.</p>
+<h2>Forecast model</h2>
+<p class="prose"><strong>Astra 3</strong> is the main US AQI forecast. It starts with Beijing’s latest PM₂.₅ measurement. For each of the next 24 hours it traces the wind backwards to estimate where the air will come from. It gives more weight to monitors closer to that point.</p>
 <p class="prose">Two hidden layers of 16 and 9 ReLU units adjust the forecast for incoming pollution, regional conditions, recent trends and weather. All weights were chosen by hand, without training.</p>
 <p class="prose"><strong>Upwind</strong> is a comparison. It uses only the starting measurement and the estimated pollution carried in by the wind.</p>
 <div id="explain">
@@ -149,6 +135,4 @@
 </section>
 <div id="loading">Loading the latest saved readings…</div>
 </main>
-<footer class="wrap"><span>Beijing time · UTC+8</span><a href="./old/">Old dashboard</a></footer>
-<dialog id="lines"><form method="dialog"><div class="heading"><h2>Forecasts and stations</h2><button class="icon" aria-label="Close">×</button></div></form><div id="lineOptions"></div><h3>Station overlays</h3><input id="stationSearch" type="search" placeholder="Search stations or city names" aria-label="Find a station"><div id="stationOptions"></div><form method="dialog"><button class="primary">Done</button></form></dialog>
 </body></html>
