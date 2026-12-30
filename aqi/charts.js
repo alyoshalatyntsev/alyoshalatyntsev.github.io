@@ -75,14 +75,14 @@ function build(p,{start:a,cutoff,end:b}){
  const samples=Object.keys(runs).map(Number).filter(t=>t>=a&&t<=cutoff).sort((a,b)=>b-a);
  for(const k of forecastTypes[p]){
    if(!S.selected.has(k))continue;
-   let last=Infinity;
+   let latest=true;
    for(const t of samples){
      const r=runs[t],v=r.fc[k];
-     if(!v||last-t<S.stride)continue;
+     if(!v)continue;
      const pts=v.slice(0,b-cutoff+1).map((y,i)=>[t+i,y]).filter(q=>finite(q[1]));
      if(pts.length<2)continue;
-     all.push({id:k+'-'+t,k,label:names(k),ink:color(k),pts,issue:t,at:k==='iqair'?r.iqairAt??r.at:r.at,latest:last===Infinity,legacy:r.mode==='archive'});
-     last=t;
+     all.push({id:k+'-'+t,k,label:names(k),ink:color(k),pts,issue:t,at:k==='iqair'?r.iqairAt??r.at:r.at,latest,legacy:r.mode==='archive'});
+     latest=false;
    }
  }
  return all;
@@ -192,19 +192,14 @@ function renderPanel(host,p,range){
 }
 export function renderChart(){
  if($('forecast').hidden||!base())return;
- for(const [id,v] of [['panel',S.panel],['dataset',S.data],['horizon',S.horizon]])tabs(id,v);
+ tabs('panel',S.panel);
+ tabs('horizon',S.horizon);
  $('customWrap').hidden=S.horizon!=='custom';
  syncTimeline();
  const range=chartRange();
  renderPanel($('charts'),S.panel,range);
  renderPanel($('windSpeed'),S.data==='live'?'wind':null,range);
  renderScores(base(),range);
- $('chartNote').textContent=S.data==='live'
-   ?'Select a line or its name to highlight it. Select again to clear.'
-   :'The shaded interval follows the cutoff. Astra 3 and Upwind use archived inputs.';
- if(S.data==='live'&&S.cursor===S.end&&S.selected.has('iqair')&&S.panel==='us'&&!S.new.runs[S.end]?.fc.iqair){
-   $('chartNote').textContent+=' IQAir was unavailable for this issue.';
- }
 }
 function change(){renderChart()}
 function stop(){clearInterval(timer);timer=null;$('play').textContent='▶';$('play').ariaLabel='Play through hours'}
@@ -219,27 +214,17 @@ export function lineOptions(){
 }
 function stationOptions(){
  const q=$('stationSearch').value.toLowerCase();
- $('stationOptions').innerHTML=S.data==='replay'?'Station overlays are available in Recent.':Object.entries(S.places).filter(([id,p])=>(id+' '+p[0]).toLowerCase().includes(q)&&S.points.has(id)).sort(([k],[j])=>Number(S.stations.has(j))-Number(S.stations.has(k))).map(([id,p])=>'<label><input type="checkbox" data-site="'+esc(id)+'" '+(S.stations.has(id)?'checked':'')+'>'+esc(p[0])+' <small>'+esc(id)+'</small></label>').join('');
+ $('stationOptions').innerHTML=S.data==='replay'?'Station overlays are unavailable for archived readings.':Object.entries(S.places).filter(([id,p])=>(id+' '+p[0]).toLowerCase().includes(q)&&S.points.has(id)).sort(([k],[j])=>Number(S.stations.has(j))-Number(S.stations.has(k))).map(([id,p])=>'<label><input type="checkbox" data-site="'+esc(id)+'" '+(S.stations.has(id)?'checked':'')+'>'+esc(p[0])+' <small>'+esc(id)+'</small></label>').join('');
 }
 export function setupCharts(){
- S.stride=+$('stride').value;
  $('errorPeriod').onclick=e=>{
    if(!e.target.dataset.v)return;
    S.period=e.target.dataset.v;
    renderScores(base(),chartRange());
  };
- for(const id of ['panel','horizon','dataset'])$(id).onclick=async e=>{
+ for(const id of ['panel','horizon'])$(id).onclick=e=>{
    const v=e.target.dataset.v;if(!v)return;stop();
-   if(id==='dataset'){
-     if(v==='replay'&&!S.replay)return;
-     S.data=v;S.cursor=null;
-     if(v==='replay'){
-       const ts=Object.keys(S.replay.runs).map(Number);
-       for(let i=ts.length-1;i>=96;i--){
-         if(ts[i]-ts[i-96]<=97){S.cursor=ts[i]-24;break}
-       }
-     }
-   }else S[id]=v;
+   S[id]=v;
    if(!$('lines').hidden)lineOptions();
    change();
  };
@@ -253,7 +238,6 @@ export function setupCharts(){
    $('play').textContent='Ⅱ';$('play').ariaLabel='Pause';
    timer=setInterval(()=>{if($('forecast').hidden||S.cursor>=S.end)return stop();setCutoff(S.cursor+1)},500);
  };
- $('stride').onchange=e=>{S.stride=+e.target.value;change()};
  function edit(open){
    $('lines').hidden=!open;
    $('edit').setAttribute('aria-expanded',String(open));
@@ -270,6 +254,6 @@ export function setupCharts(){
    if(!site&&!name)return;
    if(e.target.checked)set.add(site||name);else set.delete(site||name);change();
  };
- $('reset').onclick=()=>{stop();if(S.new?.latest)S.data='live';S.cursor=null;S.panel='us';S.horizon='24';S.selected=defaultLines();S.stations.clear();S.duration=72;$('stride').value=S.stride=1;$('stationSearch').value='';if(!$('lines').hidden)lineOptions();change()};
+ $('reset').onclick=()=>{stop();if(S.new?.latest)S.data='live';S.cursor=null;S.panel='us';S.horizon='24';S.selected=defaultLines();S.stations.clear();S.duration=72;$('stationSearch').value='';if(!$('lines').hidden)lineOptions();change()};
 }
 

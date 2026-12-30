@@ -5,8 +5,7 @@ body{margin:0;background:var(--paper);color:var(--text);font:1rem/1.48 -apple-sy
 .wrap{max-width:1270px;width:calc(100% - 64px);margin:auto}
 section{padding:20px 0 10px}
 section+section{border-top:1px solid var(--rule)}
-.stamp,.tools,.heading,.legend,.tabs,button,.button,label{display:flex;align-items:center}
-.stamp{margin-left:auto;color:var(--grey);font-size:.875rem;gap:6px;white-space:nowrap}
+.tools,.heading,.legend,.tabs,button,.button,label{display:flex;align-items:center}
 a{color:var(--blue);text-underline-offset:3px}
 a:hover{color:var(--teal)}
 button,select,input,.button{font:inherit;font-size:.9rem;min-height:36px;border:1px solid #d5dce1;border-radius:4px;color:var(--ink);background:var(--paper);padding:6px 11px}
@@ -53,7 +52,6 @@ small{font-size:.85rem;color:var(--grey)}
 #lineOptions{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));column-gap:5px}
 #lineOptions h3{grid-column:1/-1}
 #lineOptions .key i{width:14px}
-#chartNote{margin:8px 0}
 #accuracy{border-top:1px solid var(--rule);padding-bottom:0}
 #errorPlot .empty{position:absolute;inset:45% 0 auto;transform:translateY(-50%);text-align:center;margin:0;padding:0 16px;font-size:.89rem}
 #errorPlot .empty span{display:inline-block;background:var(--paper);padding:4px 8px}
@@ -155,7 +153,6 @@ pre{padding:14px;background:var(--light);overflow:auto;font-size:.86rem}
  .note{font-size:.86rem}
  button,.button,select,input,.tabs button{font-size:.875rem;padding:6px 8px}
  select{padding-right:24px}
- .stamp{font-size:.82rem;gap:2px}
 }
 @media(max-width:380px){
  #edit svg{display:none}

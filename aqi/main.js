@@ -2,10 +2,10 @@ import {$,state as S,fmt,stamp,day,clock,esc,hour,get,options} from './shared.js
 import {HIDDEN,SECOND,readout,us} from './core/model.mjs';
 import {PLACES} from './core/places.mjs';
 import {latest,readIssue} from './data.js?v=12';
-import {setupCharts,renderChart,lineOptions} from './charts.js?v=20';
+import {setupCharts,renderChart,lineOptions} from './charts.js?v=21';
 import {issueCharts} from './timelines.js?v=20';
 import {renderAtlas} from './maps.js?v=20';
-let rawURL,displayHour;
+let rawURL,displayHour,refreshing=false;
 S.places=PLACES;
 function notify(msg){$('notice').hidden=!msg;$('notice').textContent=msg}
 async function loadReplay(){
@@ -26,7 +26,7 @@ async function load(initial=false){
  if(!B?.latest){
    if(!initial&&S.new?.latest){notify('Could not check for a new issue. Showing the last loaded data.');return}
    S.new={runs:{},city:{}};S.points=new Set();S.live=earlier;S.data='replay';
-   await loadReplay();$('asof').textContent='Archive only';
+   await loadReplay();
    notify('Current readings are unavailable. Showing the archive replay.');return;
  }
  S.new=B;S.live={city:{...earlier.city,...B.city},runs:{...earlier.runs,...B.runs},lines:B.lines};
@@ -36,7 +36,6 @@ async function load(initial=false){
    if(!prev){S.data='live';S.cursor=null}
  }
  const run=B.runs[B.h],issued=stamp(run.at/hour),obs=run.obsHour;
- $('asof').textContent=issued;
  $('lastUpdated').hidden=!Number.isFinite(obs);
  if(Number.isFinite(obs))$('lastUpdated').textContent='last updated : '+day(obs)+', '+clock(obs);
  const age=(Date.now()-run.at)/hour,fail=health?.lastFailure;
@@ -90,23 +89,21 @@ function showIssue(){
 }
 
 async function refresh(){
- if($('reload').disabled||$('saved').disabled)return;
- $('reload').disabled=true;
+ if(refreshing||$('saved').disabled)return;
+ refreshing=true;
  const initial=!S.new, previous=S.snapshot, high=S.new?.h,oldBoard=S.new;
  try{
    const recovered=await load(initial);
    if(oldBoard!==S.new&&!$('lines').hidden)lineOptions();
    $('loading').hidden=true;
    $('forecast').hidden=false;
-   $('dataset').querySelector('[data-v="live"]').disabled=!S.new.latest;
    const now=Math.floor(Date.now()/hour);
    if(initial||oldBoard!==S.new||displayHour!==now)renderChart();
    displayHour=now;
    const needsIssue=S.new.latest&&S.new.h!==S.fresh?.h;
    if(needsIssue)$('saved').disabled=true;
    // Ancillary assets should never prevent the forecast chart from rendering.
-   const [archive,outlines,issue]=await Promise.all([
-     loadReplay().then(()=>true).catch(()=>false),
+   const [outlines,issue]=await Promise.all([
      S.outlines||get('./outlines.json').catch(()=>null),
      needsIssue?(recovered||readIssue(S.new.h).catch(()=>null)):S.fresh
    ]);
@@ -116,7 +113,6 @@ async function refresh(){
      S.fresh=match;
      if(!match)notify('The forecast is available. The detailed map file could not be loaded.');
    }
-   $('dataset').querySelector('[data-v="replay"]').disabled=!archive;
    $('atlas').hidden=!S.snapshot||!outlines;
    $('network').hidden=!S.snapshot;
    $('model').hidden=!S.new.latest;
@@ -131,16 +127,15 @@ async function refresh(){
      }
      else if(high!==S.new.h||oldBoard!==S.new)sources();
    }
-   if(!archive||!outlines)notify('Some archived data or map files could not be loaded. Try refreshing.');
+   if(!outlines)notify('Map outlines could not be loaded.');
  }catch{
    $('loading').hidden=true;
    notify(initial?'Could not load the readings. Please reload the page.':'Refresh failed. The previous issue remains in view.');
- }finally{$('reload').disabled=false;$('saved').disabled=false}
+ }finally{refreshing=false;$('saved').disabled=false}
 }
 
 setupCharts();
 $('explainHour').oninput=explain;
-$('reload').onclick=refresh;
 $('saved').onchange=async e=>{
  const h=Number(e.target.value);
  $('saved').disabled=true;
