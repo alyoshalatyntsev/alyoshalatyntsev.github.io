@@ -1,5 +1,7 @@
 import {$,state as S,day,clock,stamp,finite,fmt,tabs,esc,key,color,names,path,clamp,ticks,hour,focusLines} from './shared.js?v=10';
 import {us} from './core/model.mjs';
+import {trackTimeMarkers} from './core/time-markers.mjs';
+const drawTimeMarkers=trackTimeMarkers();
 const types={us:['net','transport','flat','cams','astra2','iqair','astra','fable','oldwind'],cn:['tianqi','caiyun'],wind:['w10','w100']};
 const titles={us:'US AQI',cn:'China AQI',wind:'Wind speed, m/s'};
 const overlays=['#994862','#437576','#7259a1','#80662a','#5a809e'];
@@ -110,7 +112,7 @@ function plot(p,lines){
  if(threshold){
    svg+=rule(left,Y(threshold),right,Y(threshold),'#c94752','5 3')+text(left+4,Y(threshold)-5,(narrow?'':p==='us'?'US ':'China ')+'AQI '+threshold,'start','guide label','#bb374a');
  }
- svg+=rule(X(S.cursor),top-6,X(S.cursor),bottom,'#273949')+text(Math.min(X(S.cursor),width-24),16,S.data==='live'&&S.cursor===S.end&&Date.now()/hour-S.cursor<2?'Now':'Cutoff','middle','label','#1a3446');
+ svg+='<g class="time-markers"></g>';
  const labels=[];
  const order=l=>l.obs?3:l.latest?(l.k==='net'?2:1):0;
  const ordered=[...lines].sort((a,b)=>order(a)-order(b));
@@ -136,6 +138,7 @@ function plot(p,lines){
  labels.forEach((v,i)=>{const y=Math.min(bottom+2-16*(labels.length-i-1),Math.max(v.y,prev+16));prev=y;svg+='<g class="endLabel" data-series="'+v.l.k+'" data-line="'+v.l.id+'">'+rule(right+2,v.y,right+9,y,v.ink)+text(right+12,y+4,v.name,'start','label',v.ink)+'</g>'});
  svg+='<g class="cursor"></g></svg>';
  div.innerHTML=svg+'<div class="hoverbox" hidden></div>';
+ drawTimeMarkers(div.querySelector('.time-markers'),{start:a,cutoff:S.cursor,end:b,left,right,top,bottom,width});
  const box=div.querySelector('.hoverbox'),cur=div.querySelector('.cursor');
  const select=focusLines(div,div.parentNode.querySelector('.legend'));
  let focusHour=S.cursor;
