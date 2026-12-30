@@ -1,6 +1,7 @@
 import {$,state as S,day,clock,stamp,finite,fmt,tabs,esc,key,color,names,path,clamp,ticks,hour,focusLines} from './shared.js?v=10';
 import {us} from './core/model.mjs';
 import {trackTimeMarkers} from './core/time-markers.mjs';
+import {pointReadout} from './point-readout.js';
 const drawTimeMarkers=trackTimeMarkers();
 const types={us:['net','transport','flat','cams','astra2','iqair','astra','fable','oldwind'],cn:['tianqi','caiyun'],wind:['w10','w100']};
 const titles={us:'US AQI',cn:'China AQI',wind:'Wind speed, m/s'};
@@ -137,33 +138,37 @@ function plot(p,lines){
  labels.sort((a,b)=>a.y-b.y);let prev=top-18;
  labels.forEach((v,i)=>{const y=Math.min(bottom+2-16*(labels.length-i-1),Math.max(v.y,prev+16));prev=y;svg+='<g class="endLabel" data-series="'+v.l.k+'" data-line="'+v.l.id+'">'+rule(right+2,v.y,right+9,y,v.ink)+text(right+12,y+4,v.name,'start','label',v.ink)+'</g>'});
  svg+='<g class="cursor"></g></svg>';
- div.innerHTML=svg+'<div class="hoverbox" hidden></div>';
+ div.innerHTML=svg;
  drawTimeMarkers(div.querySelector('.time-markers'),{start:a,cutoff:S.cursor,end:b,left,right,top,bottom,width});
- const box=div.querySelector('.hoverbox'),cur=div.querySelector('.cursor');
+ const plot=div.querySelector('svg'),readout=pointReadout(div),cur=div.querySelector('.cursor');
  const select=focusLines(div,div.parentNode.querySelector('.legend'));
  let focusHour=S.cursor;
- function show(t,y){
+ function show(t,y,hit){
    focusHour=t;
    const found=[];
    for(const l of lines){
      const pt=l.pts.find(pt=>pt[0]===t);
-     if(pt)found.push({l,v:pt[1],dist:y==null?0:Math.abs(Y(pt[1])-y)});
+     if(pt)found.push({l,v:pt[1],dist:l.id===hit?-1:y==null?0:Math.abs(Y(pt[1])-y)});
    }
    found.sort((x,y)=>x.dist-y.dist);
    const closest=found[0]?.l;
-   cur.innerHTML=rule(X(t),top,X(t),bottom,'#586b7d','2 3')+found.slice(0,4).map(({l,v})=>'<circle cx="'+X(t)+'" cy="'+Y(v)+'" r="4" fill="'+l.ink+'" stroke="white" stroke-width="1.5"/>').join('');
-   box.innerHTML='<b>'+stamp(t)+'</b>'+found.slice(0,5).map(({l,v})=>'<div><span style="color:'+l.ink+'">'+esc(l.label)+(l.obs?'':' · +'+(t-l.issue)+' h')+'</span><b>'+fmt(v)+'</b></div>').join('')+(closest&&!closest.obs?'<small>Saved '+stamp(closest.at/hour)+'</small>':found.length?'':'<small>No reading</small>');
-   box.hidden=false;box.style.top='12px';box.style.left=clamp(X(t)+(X(t)>width*.52?-box.offsetWidth-9:10),0,width-box.offsetWidth)+'px';
+   cur.innerHTML=rule(X(t),top,X(t),bottom,'#586b7d','2 3')+
+     (closest?'<circle cx="'+X(t)+'" cy="'+Y(found[0].v)+'" r="4" fill="'+closest.ink+'" stroke="white" stroke-width="1.5"/>':'');
+   // Keep the closest point for each series when several runs overlap.
+   const seen=new Set();
+   const shown=found.filter(({l})=>!seen.has(l.k)&&seen.add(l.k)).slice(0,5);
+   readout.show(t,shown.map(({l,v})=>({
+     label:l.label,ink:l.ink,value:fmt(v),lead:l.obs?null:t-l.issue
+   })),closest&&!closest.obs?closest.at/hour:null);
  }
  function hover(e){
-   const r=div.getBoundingClientRect();
+   const r=plot.getBoundingClientRect();
    const t=Math.round(a+clamp((e.clientX-r.left-left)/(right-left),0,1)*(b-a));
-   show(t,e.clientY-r.top);
+   show(t,e.clientY-r.top,e.target.closest('[data-line]')?.dataset.line);
  }
- div.onpointermove=div.onpointerdown=hover;
- div.onclick=e=>{
+ plot.onpointermove=plot.onpointerdown=hover;
+ plot.onclick=e=>{
    const hit=e.target.closest('[data-line]')?.dataset;
-   clear();
    if(hit)return select(hit.series,hit.line);
    const rect=div.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;
    let closest,dist=e.pointerType==='touch'?16:8;
@@ -178,8 +183,9 @@ function plot(p,lines){
    }
    select(closest?.k,closest?.id);
  };
- function clear(){box.hidden=true;cur.innerHTML=''}
- div.onpointerleave=clear;div.onblur=clear;
+ function clear(){readout.clear();cur.innerHTML=''}
+ div.onpointerleave=e=>{if(e.pointerType!=='touch')clear()};
+ div.onblur=clear;
  div.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();show(clamp(focusHour+(e.key==='ArrowRight'?1:-1),a,b),null)}else if(e.key==='Escape'){clear();select()}};
 }
 export function renderChart(){

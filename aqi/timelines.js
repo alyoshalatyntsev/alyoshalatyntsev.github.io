@@ -1,6 +1,7 @@
 import {$,state as S,day,clock,stamp,finite,fmt,esc,key,color,names,path,clamp,ticks,focusLines,hour} from './shared.js?v=10';
 import {drivers,failedFeeds} from './core/graphics.mjs';
 import {penalties,weekly} from './core/errors.mjs?v=10';
+import {pointReadout} from './point-readout.js';
 
 const hidden=new Set(['cams','oldwind','astra','fable','transport','tianqi','caiyun'].map(id=>'performance-'+id));
 const values=row=>Object.entries(row).filter(([,v])=>finite(v)).map(([t,v])=>[+t,v]);
@@ -29,7 +30,7 @@ function timeline(id,group,series,start,end,baseline,empty,short=false){
   const el=$(id),label=el.getAttribute('aria-label');
   const data=series.filter(s=>!hidden.has(group+'-'+s.id)).map(s=>({...s,points:s.points.filter(([h])=>h>=start&&h<=end)}));
   const all=data.flatMap(s=>s.points.map(p=>p[1]));
-  if(!all.length){el.innerHTML='<p class="note">'+esc(empty)+'</p>';el.onclick=el.onpointermove=el.onpointerleave=el.onpointerdown=null;return}
+  if(!all.length){el.innerHTML='<p class="note">'+esc(empty)+'</p>';el.onblur=el.onpointerleave=el.onkeydown=null;el.removeAttribute('tabindex');return}
   const max=Math.max(baseline,1,...all),step=short?Math.max(1,Math.ceil(max/3)):ticks(max);
   const w=Math.max(270,el.clientWidth),h=short?150:w<620?222:275,left=max>=1000?52:36,right=w-26,b=h-33;
   const ceiling=Math.ceil(max/step)*step;
@@ -59,10 +60,11 @@ function timeline(id,group,series,start,end,baseline,empty,short=false){
     });
     svg+='</g>';
   }
-  el.innerHTML=svg+'<path class="cross" stroke="#718890" stroke-dasharray="3 3" /></svg><div class="hoverbox" hidden></div>';
-  const box=el.lastElementChild,cross=el.querySelector('.cross');
+  el.innerHTML=svg+'<g class="cross"></g></svg>';
+  el.tabIndex=0;
+  const plot=el.firstElementChild,readout=pointReadout(el),cross=el.querySelector('.cross');
   const select=focusLines(el,$(group+'Keys'));
-  el.onclick=e=>{
+  plot.onclick=e=>{
     const r=el.getBoundingClientRect(),t=Math.round(start+(e.clientX-r.left-left)/(right-left)*(end-start));
     let best=9,id=e.target.closest('[data-series]')?.dataset.series;
     if(!id)for(const [line,v] of lookup.get(t)||[]){
@@ -70,18 +72,31 @@ function timeline(id,group,series,start,end,baseline,empty,short=false){
       if(d<best){best=d;id=line.id}
     }
     select(id);
-    el.onpointerleave();
   };
-  el.onpointerleave=()=>{box.hidden=true;cross.removeAttribute('d')};
-  el.onpointerdown=el.onpointermove=e=>{
-    const x=e.clientX-el.getBoundingClientRect().left;
-    const t=Math.round(start+(x-left)/(right-left)*(end-start)),rows=lookup.get(t);
-    if(!rows){el.onpointerleave();return}
-    const cell=([s,v])=>'<div><span style="color:'+s.ink+'">'+esc(s.name)+'</span><b>'+fmt(v,2)+'</b></div>';
-    box.innerHTML='<b>'+stamp(t)+'</b>'+rows.map(cell).join('');
-    cross.setAttribute('d','M'+X(t)+' 12V'+b);
-    box.hidden=false;box.style.top='5px';
-    box.style.left=clamp(x<w/2?x+10:x-box.offsetWidth-10,0,w-box.offsetWidth)+'px';
+  let focusHour=end;
+  function clear(){readout.clear();cross.replaceChildren()}
+  function show(t,y,hit){
+    focusHour=t;
+    const rows=[...(lookup.get(t)||[])];
+    const distance=([s,v])=>s.id===hit?-1:Math.abs(Y(v)-y);
+    if(y!=null)rows.sort((a,b)=>distance(a)-distance(b));
+    const first=rows[0];
+    cross.innerHTML='<path d="M'+X(t)+' 12V'+b+'" stroke="#718890" stroke-dasharray="3 3"/>'+
+      (first?'<circle cx="'+X(t)+'" cy="'+Y(first[1])+'" r="4" fill="'+first[0].ink+'" stroke="white" stroke-width="1.5"/>':'');
+    readout.show(t,rows.map(([s,v])=>({ink:s.ink,label:s.name,value:fmt(v,2)})));
+  }
+  el.onpointerleave=e=>{if(e.pointerType!=='touch')clear()};
+  el.onblur=clear;
+  plot.onpointerdown=plot.onpointermove=e=>{
+    const r=plot.getBoundingClientRect();
+    const t=Math.round(start+clamp((e.clientX-r.left-left)/(right-left),0,1)*(end-start));
+    show(t,e.clientY-r.top,e.target.closest('[data-series]')?.dataset.series);
+  };
+  el.onkeydown=e=>{
+    if(['ArrowLeft','ArrowRight'].includes(e.key)){
+      e.preventDefault();
+      show(clamp(focusHour+(e.key==='ArrowRight'?1:-1),start,end));
+    }else if(e.key==='Escape'){clear();select()}
   };
 }
 

@@ -55,7 +55,7 @@ small{font-size:.85rem;color:var(--grey)}
 #chartNote{margin:8px 0}
 #network>.graphhead h2{font-size:1.23rem}
 .graph{margin-top:15px}
-.graph+.graph{border-top:1px solid var(--rule);padding-top:17px;margin-top:12px}
+.graph+.graph{border-top:1px solid var(--rule);padding-top:10px;margin-top:4px}
 .graphhead{display:flex;align-items:center;flex-wrap:wrap;gap:4px 20px}
 .graphhead h2{margin:0;font-size:.95rem}
 .legend{gap:5px 15px;flex-wrap:wrap;font-size:.89rem}
@@ -63,14 +63,26 @@ small{font-size:.85rem;color:var(--grey)}
 .key i,.symbol{display:inline-block;width:21px;height:3px;background:currentColor;flex:none;border-radius:1px}
 .key i.dash{height:0;border-top:2px dashed currentColor;background:none}
 
-.plot{position:relative;touch-action:pan-y}
-.plot svg{width:100%;display:block;overflow:visible}
+.plot{position:relative}
+.plot svg{width:100%;display:block;overflow:visible;touch-action:pan-y}
 .plot svg text{font:13px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;fill:var(--grey);pointer-events:none}
 
 .plot svg .label{font-weight:650;paint-order:stroke;stroke:white;stroke-width:3px}
 .plot svg .guide{font-size:12px}
 .plot [data-series],.plot .endLabel text{cursor:pointer;pointer-events:visiblePainted}
 .plot .cursor,.plot .cross{pointer-events:none}
+.point-readout,.point-main,.point-more,.point-value{display:flex;align-items:center;min-width:0;gap:14px}
+.point-readout{height:25px;padding:0 3px;color:var(--ink);font-size:.84rem;line-height:20px;white-space:nowrap;overflow:hidden}
+.point-readout small{color:var(--grey);font-size:.95em}
+.point-main{flex:none;max-width:100%}
+.point-more{overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;scroll-snap-type:x proximity;padding-right:20px;mask-image:linear-gradient(to right,#000 calc(100% - 20px),transparent)}
+.point-more>*{scroll-snap-align:start}
+.point-more::-webkit-scrollbar{display:none}
+.point-value{gap:5px}
+.point-value i{height:8px;width:8px;flex:none;border-radius:50%}
+.point-value span{overflow:hidden;text-overflow:ellipsis}
+.point-more .point-value{flex:none}
+.point-readout b{font-weight:650}
 .plot .muted{opacity:.23;filter:grayscale(1)}
 .plot .focused{opacity:1}
 .plot .focused:not(.endLabel)>path{stroke-width:3.1}
@@ -186,7 +198,11 @@ pre{padding:14px;background:var(--light);overflow:auto;font-size:.86rem}
 @media(max-width:960px){
  #windPanels{grid-template-columns:minmax(0,550px);justify-content:center}
 }
-#driverPlot .hoverbox{line-height:1.45}
+@media(max-width:740px){
+ .point-readout{height:44px;display:block;font-size:.81rem}
+ .point-main,.point-more{gap:11px;height:22px}
+}
+@media print{.point-readout{display:none}}
 @media(max-width:740px){
  .switches{gap:0 6px}
  .switches button{font-size:.84rem}
