@@ -46,7 +46,7 @@ function detail(){
    '<p><strong>'+labels[field]+' '+reading(field)+'</strong></p>'+
    (others.length?'<details><summary>Other readings</summary><p>'+others.join(' · ')+'</p></details>':'')+
    (kind==='obs'&&S.points.has(r.id)?'<button id="overlay">Show on forecast chart</button>':'');
- if($('overlay'))$('overlay').onclick=()=>{S.stations.add(r.id);S.data='live';S.cursor=Math.min(when,S.new.h);S.panel='both';S.pins.clear();S.showChart()};
+ if($('overlay'))$('overlay').onclick=()=>{S.stations.add(r.id);S.data='live';S.cursor=Math.min(when,S.new.h);S.pins.clear();S.showChart()};
 }
 function map(){
  const w=Math.max(270,$('map').clientWidth),height=Math.max(296,Math.min(w*.75,526)),bar=52;

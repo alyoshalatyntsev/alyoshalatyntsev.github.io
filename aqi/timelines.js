@@ -1,8 +1,8 @@
-import {$,state as S,day,clock,stamp,finite,fmt,esc,key,color,names,path,clamp,ticks,focusLines,hour,forecastTypes} from './shared.js?v=19';
+import {$,state as S,day,clock,stamp,finite,fmt,esc,key,color,names,path,clamp,ticks,focusLines,hour,forecastTypes} from './shared.js?v=20';
 import {drivers,failedFeeds} from './core/graphics.mjs';
 import {penalties,weekly} from './core/errors.mjs?v=10';
-import {forecastAxis,markTimes} from './forecast-axis.js';
-import {pointReadout} from './point-readout.js?v=19';
+import {forecastAxis,markTimes} from './forecast-axis.js?v=20';
+import {pointReadout} from './point-readout.js?v=20';
 
 const hidden=new Set(['cams','transport','tianqi','caiyun'].map(id=>'performance-'+id));
 const values=row=>Object.entries(row).filter(([,v])=>finite(v)).map(([t,v])=>[+t,v]);

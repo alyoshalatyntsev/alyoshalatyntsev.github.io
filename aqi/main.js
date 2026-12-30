@@ -1,10 +1,10 @@
-import {$,state as S,fmt,stamp,day,clock,esc,hour,get,options} from './shared.js?v=19';
+import {$,state as S,fmt,stamp,day,clock,esc,hour,get,options} from './shared.js?v=20';
 import {HIDDEN,SECOND,readout,us} from './core/model.mjs';
 import {PLACES} from './core/places.mjs';
 import {latest,readIssue} from './data.js?v=12';
-import {setupCharts,renderChart,lineOptions} from './charts.js?v=19';
-import {issueCharts} from './timelines.js?v=19';
-import {renderAtlas} from './maps.js?v=19';
+import {setupCharts,renderChart,lineOptions} from './charts.js?v=20';
+import {issueCharts} from './timelines.js?v=20';
+import {renderAtlas} from './maps.js?v=20';
 let rawURL,displayHour;
 S.places=PLACES;
 function notify(msg){$('notice').hidden=!msg;$('notice').textContent=msg}

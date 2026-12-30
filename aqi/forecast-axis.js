@@ -1,4 +1,4 @@
-import {day,clock,clamp} from './shared.js?v=19';
+import {day,clock,clamp} from './shared.js?v=20';
 import {trackTimeMarkers} from './core/time-markers.mjs';
 
 // Every plot controlled by the two handles uses this same Beijing time scale.

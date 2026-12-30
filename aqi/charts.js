@@ -1,8 +1,8 @@
-import {$,state as S,stamp,finite,fmt,tabs,esc,key,color,names,path,clamp,ticks,hour,focusLines,forecastTypes,defaultLines} from './shared.js?v=19';
+import {$,state as S,stamp,finite,fmt,tabs,esc,key,color,names,path,clamp,ticks,hour,focusLines,forecastTypes,defaultLines} from './shared.js?v=20';
 import {us} from './core/model.mjs';
-import {forecastAxis,markTimes} from './forecast-axis.js';
-import {renderScores} from './accuracy.js?v=19';
-import {pointReadout} from './point-readout.js?v=19';
+import {forecastAxis,markTimes} from './forecast-axis.js?v=20';
+import {renderScores} from './accuracy.js?v=20';
+import {pointReadout} from './point-readout.js?v=20';
 const titles={us:'US AQI',cn:'China AQI',wind:'Wind speed, m/s'};
 const overlays=['#994862','#437576','#7259a1','#80662a','#5a809e'];
 let timer;
@@ -179,16 +179,16 @@ function plot(p,lines,range){
  div.onblur=clear;
  div.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();show(clamp(focusHour+(e.key==='ArrowRight'?1:-1),a,b),null)}else if(e.key==='Escape'){clear();select()}};
 }
-function renderPanels(host,panels,range){
- host.hidden=!panels.length;
- const display=panels.map(p=>[p,build(p,range)]);
- host.innerHTML=display.map(([p,lines])=>{
-   const seen=new Set(),legend=lines.filter(l=>!seen.has(l.k)&&seen.add(l.k)).map(l=>{
-     return '<button data-series="'+l.k+'" aria-pressed="false">'+key(l.k,l.label,l.ink,l.dash)+'</button>';
-   }).join('');
-   return '<div class="graph"><div class="graphhead"><h2>'+titles[p]+'</h2><div class="legend switches">'+legend+'</div></div><div class="plot" tabindex="0" aria-label="Inspect time series with the left and right keys" id="plot-'+p+'"></div></div>';
+function renderPanel(host,p,range){
+ host.hidden=!p;
+ if(!p){host.replaceChildren();return}
+ const lines=build(p,range),seen=new Set();
+ const legend=lines.filter(l=>!seen.has(l.k)&&seen.add(l.k)).map(l=>{
+   return '<button data-series="'+l.k+'" aria-pressed="false">'+key(l.k,l.label,l.ink,l.dash)+'</button>';
  }).join('');
- for(const [p,lines] of display){if(lines.length)plot(p,lines,range);else $('plot-'+p).innerHTML='<p class="empty">No readings in this window. Change the time or the lines shown.</p>'}
+ host.innerHTML='<div class="graph"><div class="graphhead"><h2>'+titles[p]+'</h2><div class="legend switches">'+legend+'</div></div><div class="plot" tabindex="0" aria-label="Inspect time series with the left and right keys" id="plot-'+p+'"></div></div>';
+ if(lines.length)plot(p,lines,range);
+ else $('plot-'+p).innerHTML='<p class="empty">No readings in this window. Change the time or the lines shown.</p>';
 }
 export function renderChart(){
  if($('forecast').hidden||!base())return;
@@ -196,13 +196,13 @@ export function renderChart(){
  $('customWrap').hidden=S.horizon!=='custom';
  syncTimeline();
  const range=chartRange();
- renderPanels($('charts'),S.panel==='both'?['us','cn']:[S.panel],range);
- renderPanels($('windSpeed'),S.data==='live'?['wind']:[],range);
+ renderPanel($('charts'),S.panel,range);
+ renderPanel($('windSpeed'),S.data==='live'?'wind':null,range);
  renderScores(base(),range);
  $('chartNote').textContent=S.data==='live'
    ?'Select a line or its name to highlight it. Select again to clear.'
    :'The shaded interval follows the cutoff. Astra 3 and Upwind use archived inputs.';
- if(S.data==='live'&&S.cursor===S.end&&S.selected.has('iqair')&&S.panel!=='cn'&&!S.new.runs[S.end]?.fc.iqair){
+ if(S.data==='live'&&S.cursor===S.end&&S.selected.has('iqair')&&S.panel==='us'&&!S.new.runs[S.end]?.fc.iqair){
    $('chartNote').textContent+=' IQAir was unavailable for this issue.';
  }
 }
@@ -210,7 +210,7 @@ function change(){renderChart()}
 function stop(){clearInterval(timer);timer=null;$('play').textContent='▶';$('play').ariaLabel='Play through hours'}
 export function lineOptions(){
  const check=k=>'<label><input type="checkbox" data-name="'+k+'" '+(S.selected.has(k)?'checked':'')+'>'+key(k)+'</label>';
- const panels=S.data==='live'?['us','cn','wind']:['us','cn'];
+ const panels=S.data==='live'?[S.panel,'wind']:[S.panel];
  $('lineOptions').innerHTML=panels.map(p=>{
    const measured=p==='us'&&S.data==='live'?check('iqairObs'):'';
    return '<h3>'+titles[p]+'</h3>'+forecastTypes[p].map(check).join('')+measured;
@@ -270,6 +270,6 @@ export function setupCharts(){
    if(!site&&!name)return;
    if(e.target.checked)set.add(site||name);else set.delete(site||name);change();
  };
- $('reset').onclick=()=>{stop();if(S.new?.latest)S.data='live';S.cursor=null;S.panel='both';S.horizon='24';S.selected=defaultLines();S.stations.clear();S.duration=72;$('stride').value=S.stride=1;$('stationSearch').value='';if(!$('lines').hidden)lineOptions();change()};
+ $('reset').onclick=()=>{stop();if(S.new?.latest)S.data='live';S.cursor=null;S.panel='us';S.horizon='24';S.selected=defaultLines();S.stations.clear();S.duration=72;$('stride').value=S.stride=1;$('stationSearch').value='';if(!$('lines').hidden)lineOptions();change()};
 }
 
