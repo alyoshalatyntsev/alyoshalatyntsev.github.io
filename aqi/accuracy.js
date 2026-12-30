@@ -1,4 +1,4 @@
-import {$,state as S,finite,fmt,stamp,iso,esc,key,names,color,csv,tabs,ticks,path,hour} from './shared.js';
+import {$,state as S,finite,fmt,iso,key,names,color,csv,tabs,ticks,path,hour} from './shared.js';
 let pairs=[],models=[];
 function plot(scores,metric){
  const el=$('scorePlot'),w=Math.max(270,el.clientWidth),h=w>620?280:216,l=40,b=h-30,r=w-18;
@@ -12,7 +12,7 @@ function plot(scores,metric){
  for(const m of models){
    const pts=scores.filter(s=>finite(s[m])).map(s=>[s.lead,s[m]]);
    svg+='<path fill="none" stroke="'+color(m)+'" stroke-width="'+(m==='net'?3:1.9)+'" stroke-linejoin="round" d="'+path(pts,X,Y)+'"/>';
-   for(const [t,y] of pts)svg+='<circle cx="'+X(t)+'" cy="'+Y(y)+'" r="'+([7,24].includes(t)?4:2.5)+'" fill="'+color(m)+'"><title>'+names(m)+' · '+t+' h · '+y.toFixed(2)+'</title></circle>';
+   for(const [t,y] of pts)svg+='<circle cx="'+X(t)+'" cy="'+Y(y)+'" r="'+([7,24].includes(t)?4:2.5)+'" fill="'+color(m)+'"><title>'+names(m)+' · '+t+' h · '+y.toFixed(2)+' · '+scores[t-1].n+' pairs</title></circle>';
  }
  el.innerHTML=svg+'</svg>';
 }
@@ -40,13 +40,8 @@ export function renderScores(){
  $('scoreCaption').textContent=(live?'Last 45 days':'5 November to 5 December 2026 · '+S.results.issues+' issue hours')+' · '+pairs.length.toLocaleString('en')+' matched forecast'+(pairs.length===1?'':'s')+'. '+(metric==='bias'?'Positive means the model forecast too high.':'Lower is better.')+' Errors are in US AQI points.';
  $('scoreLegend').innerHTML=models.map(k=>key(k)).join('');
  plot(scores,metric);
- const order=[7,24,1,2,3,4,5,6,...Array.from({length:16},(_,i)=>i+8)];
- $('scoreTable').innerHTML='<table><thead><tr><th>Lead</th><th>Pairs</th>'+models.map(m=>'<th>'+names(m)+'</th>').join('')+'</tr></thead><tbody>'+order.map(t=>{
-   const s=scores[t-1],best=Math.min(...models.map(m=>Math.abs(s[m])));
-   return '<tr><td>'+t+' h</td><td>'+s.n+'</td>'+models.map(m=>'<td class="'+(Math.abs(s[m])===best?'best':'')+'">'+(finite(s[m])?s[m].toFixed(2):'—')+'</td>').join('')+'</tr>';
- }).join('')+'</tbody></table>';
  $('testNote').textContent=(live?'Only new forecasts saved before their targets are counted. ':'North 1.0 is a retrospective replay. The weights were fixed before this comparison. Earlier project reports had already described some of these dates. ')+
- 'Each row uses exactly the same issue and target hours for every model. The target is Beijing’s reported hourly PM₂.₅ mapped to US AQI. IQAir may use different monitors and averaging. Leads count from the start of the issue hour, as on the original site. Missing observations are excluded. Overlapping forecasts are correlated.';
+ 'At each lead time, all models are compared on the same forecast and observation hours. The target is Beijing’s reported hourly PM₂.₅ mapped to US AQI. IQAir may use different monitors and averaging. Leads count from the start of the issue hour, as on the original site. Missing observations are excluded. Overlapping forecasts are correlated.';
  $('errorsCsv').disabled=!pairs.length;
 }
 export function initScores(){

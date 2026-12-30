@@ -1,10 +1,10 @@
-import {$,state as S,fmt,stamp,esc,hour,get,options,pair} from './shared.js';
+import {$,state as S,fmt,stamp,esc,hour,get,options} from './shared.js';
 import {HIDDEN,SECOND,readout,us} from './core/model.mjs';
 import {PLACES} from './core/places.mjs';
 import {latest,readIssue} from './data.js';
 import {setupCharts,renderChart} from './charts.js?v=2';
-import {initMap,renderMap} from './network.js?v=2';
-import {initScores,renderScores} from './accuracy.js?v=2';
+import {initMap,renderMap} from './network.js?v=3';
+import {initScores,renderScores} from './accuracy.js?v=3';
 let rawURL;
 S.places=PLACES;
 function notify(msg){$('notice').hidden=!msg;$('notice').textContent=msg}
@@ -53,27 +53,28 @@ function sources(){
  rawURL=URL.createObjectURL(new Blob([JSON.stringify(r)],{type:'application/json'}));
  $('raw').href=rawURL;$('raw').download='Beijing-'+r.h+'.json';
  $('sourceNote').textContent=r.count+' locations with PM₂.₅ · '+Object.keys(r.grid).length+' forecast grid locations';
- $('sourceTable').innerHTML='<table><thead><tr><th>Source</th><th>Latest hour</th><th>Count</th><th>Result</th></tr></thead><tbody>'+
- Object.entries(r.status).sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>'<tr><td>'+esc(k)+'</td><td>'+stamp(v.last)+'</td><td>'+fmt(v.count,0)+'</td><td class="'+(v.ok?'ok':'warn')+'">'+(v.ok?'Received':esc(v.reason))+'</td></tr>').join('')+
- '</tbody></table><p class="note">Counts refer to values for monitor and grid files, reports for weather and traffic, and detections for satellites. A successful empty satellite file means zero detections in the selected area and period.</p>';
+ const missing=Object.entries(r.status).filter(([,v])=>!v.ok);
+ $('missingFeeds').hidden=!missing.length;
+ $('missingFeeds').textContent=missing.map(([name,v])=>name+' ('+v.reason+')').join(' · ');
 }
-function explain(h=7){
- const r=S.snapshot,detail=r.detail[h],current=r.pmfc[0];
- const labels={transport:'Upwind pollution',background:'Regional and CAMS background',trend:'Recent trend',weather:'Ventilation and precipitation'};
+function explain(){
+ const h=Number($('explainHour').value);
+ const r=S.snapshot,detail=r.detail[h];
+ const effects=detail.effects;
  const amount=v=>(v>0?'+':'')+fmt(v)+' µg/m³';
- $('explain').innerHTML='<label>Lead time <input id="explainHour" type="range" min="1" max="24" value="'+h+'"> '+h+' h · '+stamp(r.h+h)+'</label><div class="modelCols"><div><h3>PM₂.₅ change</h3>'+
- pair('Measured at '+stamp(r.obsHour),fmt(current)+' µg/m³')+Object.entries(labels).map(([k,label])=>pair(label,amount(detail.effects[k]))).join('')+
- pair('Forecast',fmt(r.pmfc[h])+' µg/m³ · US AQI '+r.fc.net[h])+'</div><div><h3>Origin of the air</h3>'+
- pair(detail.x<0?'West of Beijing':'East of Beijing',fmt(Math.abs(detail.x))+' km')+pair(detail.y<0?'South of Beijing':'North of Beijing',fmt(Math.abs(detail.y))+' km')+pair('Upwind estimate',fmt(detail.upwind)+' µg/m³')+
- '<p class="note">Nearby monitors and cities include '+(detail.sites||[]).map(k=>esc(S.places[k]?.[0])).join(', ')+'.</p></div></div><p class="note">Issued '+stamp(r.at/hour)+'. Contributions are rounded. The forecast is bounded between 1 and 650 µg/m³.</p>';
- $('explainHour').onchange=e=>{explain(+e.target.value);$('explainHour').focus({preventScroll:true})};
- $('weights').innerHTML='<p class="prose">For each hour the model integrates 100 m and near-surface wind backwards and averages nearby PM₂.₅ readings with inverse squared distance weights. Longer paths and sparse sites can miss changes in emissions or wind. The final layer gives less influence to distant readings when monitor coverage is poor. It cannot provide a reliable prediction interval from these weights alone.</p><p>Each hidden row gives a bias and the nonzero input weights. The readout changes with lead, starting concentration and upwind coverage. The exact calculation is in the model download.</p><pre>'+esc(JSON.stringify({features:detail.inputs,first:HIDDEN,second:SECOND,readout:readout(h+r.h-r.obsHour,detail.inputs.load,detail.support)},null,2))+'</pre>';
+ $('lead').textContent=h+' h · '+stamp(r.h+h);
+ $('prediction').innerHTML='The forecast is <strong>'+fmt(r.pmfc[h])+' µg/m³ (US AQI '+fmt(r.fc.net[h],0)+')</strong>, compared with '+fmt(r.pmfc[0])+' µg/m³ measured at '+stamp(r.obsHour)+'.';
+ const origin=[detail.x?fmt(Math.abs(detail.x))+' km '+(detail.x<0?'west':'east'):'',
+               detail.y?fmt(Math.abs(detail.y))+' km '+(detail.y<0?'south':'north'):''].filter(Boolean).join(' and ');
+ const places=(detail.sites||[]).map(k=>esc(S.places[k]?.[0])).join(', ');
+ $('weights').innerHTML='<p class="prose">For the forecast issued at '+stamp(r.at/hour)+', the model estimates that the air came from '+(origin?origin+' of Beijing':'Beijing')+'. The upwind estimate is '+fmt(detail.upwind)+' µg/m³.'+(places?' Nearby monitors and cities include '+places+'.':'')+'</p>'+
+ '<p class="prose">The adjustments are '+amount(effects.transport)+' for transport, '+amount(effects.background)+' for regional and CAMS background, '+amount(effects.trend)+' for recent trends and '+amount(effects.weather)+' for weather. Contributions are rounded. The forecast is bounded between 1 and 650 µg/m³.</p>'+
+ '<p class="prose">For each hour the model integrates 100 m and near-surface wind backwards and averages nearby PM₂.₅ readings with inverse squared distance weights. Longer paths and sparse sites can miss changes in emissions or wind. The final layer gives less influence to distant readings when monitor coverage is poor. It cannot provide a reliable prediction interval from these weights alone.</p><p>Each hidden row gives a bias and the nonzero input weights. The readout changes with lead, starting concentration and upwind coverage. The exact calculation is in the model download.</p><pre>'+esc(JSON.stringify({features:detail.inputs,first:HIDDEN,second:SECOND,readout:readout(h+r.h-r.obsHour,detail.inputs.load,detail.support)},null,2))+'</pre>';
 }
 function showIssue(){
- const h=Number($('explainHour')?.value||7);
  sources();
  if(S.geo)renderMap(true);
- explain(h);
+ explain();
 }
 
 async function refresh(){
@@ -98,7 +99,7 @@ async function refresh(){
    if(S.snapshot){
      const newMap=!S.geo&&geo;
      S.geo=geo;
-     $('map').closest('.mapbox').hidden=$('locations').hidden=!geo;
+     $('map').closest('.mapbox').hidden=!geo;
      $('network').querySelector('.selectors').hidden=!geo;
      if(previous!==S.snapshot||newMap)showIssue();
      else if(high!==S.new.h)sources();
@@ -111,6 +112,7 @@ async function refresh(){
 }
 
 setupCharts();initScores();initMap();
+$('explainHour').oninput=explain;
 S.showChart=()=>{renderChart();$('forecast').scrollIntoView({block:'start'})};
 $('reload').onclick=refresh;
 $('saved').onchange=async e=>{

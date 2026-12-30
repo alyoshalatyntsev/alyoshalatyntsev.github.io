@@ -84,32 +84,17 @@ dialog label small{margin-left:auto}
 .mapbox aside{padding:4px 12px 6px 0;max-height:570px;overflow:auto}
 .mapbox h2{margin:7px 0}
 .mapbox aside p{font-size:.92rem}
-.mapbox aside select{margin-top:10px;width:100%}
 #map{align-self:center;min-width:0;background:#f3f6f6;border-radius:4px;overflow:hidden}
 #map circle{cursor:pointer}
 #map circle:hover{stroke:#132e49;stroke-width:2.5px}
 #map .placename{font-size:13px;fill:#3a4b57;font-weight:600;paint-order:stroke;stroke:#fff;stroke-width:3.5px}
 
-.tabletools{margin:10px 0}
-.scroll{overflow:auto;max-height:620px;border:1px solid var(--rule);border-radius:5px;margin:14px 0}
-table{width:100%;border-spacing:0;border-collapse:separate;text-align:right;font-size:.91rem;white-space:nowrap}
-td,th{padding:8px 13px;border-bottom:1px solid #e6eaed}
-tr:last-child td{border-bottom:0}
-td:first-child,th:first-child{text-align:left}
-th{position:sticky;top:0;background:#eef3f6;color:var(--ink);z-index:1;font-size:.865rem;font-weight:630}
-#readings th{cursor:pointer}
-td.best{color:#006d5c;background:#e5f5ee;font-weight:650}
-tbody tr:hover,.highlight{background:#f1f7fa}
-#readings tr{cursor:pointer}
-#sourceTable{max-height:none}
-.kv{display:flex;gap:12px;justify-content:space-between;border-bottom:1px solid #e4eaee;padding:6px 0;font-size:.91rem}
-.kv b{white-space:nowrap;font-weight:590}
-.ok{color:var(--teal)}
-.warn{color:var(--orange)}
-#scoreLegend{margin-top:22px}
+#query{width:100%;margin-bottom:10px}
+#inspector{overflow-wrap:anywhere}
+#inspector strong{font-size:1.04rem;color:var(--ink)}
+#missingFeeds{color:var(--orange)}
 #scorePlot{margin:0 0 19px}
 #scorePlot .empty,.empty{padding:30px 0;color:var(--grey)}
-#model .modelCols{display:grid;grid-template-columns:1fr 1fr;gap:36px}
 details{margin:14px 0}
 summary{cursor:pointer;width:fit-content;color:var(--blue);font-size:.92rem}
 pre{padding:14px;background:var(--light);overflow:auto;font-size:.86rem}
@@ -123,7 +108,7 @@ pre{padding:14px;background:var(--light);overflow:auto;font-size:.86rem}
  .wrap{width:calc(100% - 40px)}
  .tools{gap:7px}.tools .grow{display:none}
  .mapbox{grid-template-columns:1fr;gap:8px}.mapbox aside{max-height:none;padding:6px}
- .timeline{gap:8px}#model .modelCols{grid-template-columns:1fr;gap:6px}
+ .timeline{gap:8px}
  .tabs button{padding:5px 8px}
  #forecast>.tools:first-child{justify-content:space-between}
 }
@@ -138,9 +123,9 @@ pre{padding:14px;background:var(--light);overflow:auto;font-size:.86rem}
  .graphhead{display:block}.graphhead h2{margin-bottom:6px}
  .legend{gap:4px 13px;font-size:.855rem}.key i{width:16px}
  .timeline #cursor{min-width:90px}.timeline #play{min-width:26px;padding:2px}
- .mapbox{padding:5px}.tabletools input{width:100%}
+ .mapbox{padding:5px}
  #lineOptions{gap:0 6px}dialog{padding:14px}dialog label{font-size:.87rem}
- #map .placename{font-size:12px}td,th{padding:8px 10px}
+ #map .placename{font-size:12px}
  .note{font-size:.86rem}footer.wrap{flex-wrap:wrap}
  button,.button,select,input,.tabs button{font-size:.875rem;padding:6px 8px}
  select{padding-right:24px}
@@ -154,5 +139,4 @@ pre{padding:14px;background:var(--light);overflow:auto;font-size:.86rem}
 @media print{
  button,.tools,.timeline,footer,.hoverbox{display:none!important}
  .wrap{width:100%}body{font-size:11pt}.graph{break-inside:avoid}
- .scroll{overflow:visible;max-height:none}
 }

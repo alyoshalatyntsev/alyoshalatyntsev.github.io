@@ -4,8 +4,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Beijing air quality</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="./style.css?v=2">
-<script type="module" src="./main.js?v=2"></script>
+<link rel="stylesheet" href="./style.css?v=3">
+<script type="module" src="./main.js?v=3"></script>
 </head>
 <body>
 <main class="wrap">
@@ -36,9 +36,7 @@
 <div class="tools"><div class="tabs" id="scoreMode"><button data-v="archive">Archive test</button><button data-v="live">Live forecasts</button></div><label>Measure <select id="metric"><option value="mae">Mean absolute error</option><option value="bias">Mean signed error</option><option value="rmse">Root mean square error</option></select></label>
 <div class="grow"></div><button id="errorsCsv">Download matched errors</button></div>
 <p id="scoreCaption"></p><div id="scoreLegend" class="legend"></div><div id="scorePlot"></div>
-<details><summary>Errors by lead time</summary>
-<div id="scoreTable" class="scroll"></div><p class="note" id="testNote"></p>
-</details>
+<details><summary>How errors are calculated</summary><p class="note" id="testNote"></p></details>
 </section>
 <section id="network" aria-label="Monitoring network" hidden>
 <div class="tools selectors"><label>Layer <select id="layer"><option value="obs">Measurements</option><option value="grid">Forecast grid</option><option value="ground">Airport weather</option><option value="traffic">Road traffic</option><option value="fires">Satellite heat</option></select></label><select aria-label="Variable" id="variable"></select>
@@ -47,29 +45,31 @@
 <div class="grow"></div><button id="pointsCsv">Download CSV</button>
 </div>
 <p id="networkNote" class="note"></p>
-<div class="mapbox"><div id="map"></div><aside id="inspector"></aside></div>
-<details id="locations"><summary id="tableTitle">Locations</summary>
-<div class="tools tabletools"><input id="query" type="search" placeholder="Find a location or code" aria-label="Search stations"></div>
-<div class="scroll"><table id="readings"></table></div>
-<p class="note">The table includes stations without verified coordinates. Map boundaries from Natural Earth.</p>
-</details>
+<div class="mapbox"><div id="map"></div><aside>
+<input id="query" type="search" list="locations" placeholder="Find a location or code" aria-label="Search locations" autocomplete="off">
+<datalist id="locations"></datalist>
+<div id="inspector" aria-live="polite"></div>
+</aside></div>
 <div id="sources" class="tools"><label>Saved issue <select id="saved"></select></label>
 <div class="grow"></div><a id="raw" class="button" download>Download full issue</a></div>
 <details><summary>Data sources and units</summary>
 <p id="sourceNote"></p>
-<div id="sourceTable" class="scroll"></div>
+<p id="missingFeeds" class="note" hidden></p>
 <p class="note">The list covers the last 45 days. <a href="https://github.com/alyoshalatyntsev/alyoshalatyntsev.github.io/tree/aqi-data/issues">All saved forecasts</a> · <a href="https://github.com/alyoshalatyntsev/alyoshalatyntsev.github.io/actions/workflows/aqi.yml">Collection log</a></p>
 <div class="prose">
 <p>City and station measurements come from CNEMC and Beijing MEMC via <a href="https://quotsoft.net/air/">QuotSoft</a>. US AQI here means the hourly PM₂.₅ reading mapped through the <a href="https://www.epa.gov/aqs">EPA</a> breakpoints. It is a proxy for comparison, distinct from an official daily AQI or NowCast. China AQI is the published multi-pollutant index. The Chinese forecast comes from <a href="https://tianqi.2345.com/air-54511.htm">2345 Tianqi</a>.</p>
 <p>Air composition uses the <a href="https://atmosphere.copernicus.eu/">Copernicus Atmosphere Monitoring Service</a> global forecast via <a href="https://open-meteo.com/en/docs/air-quality-api">Open-Meteo</a>. Meteorological forecasts and 100 m wind analyses are from <a href="https://open-meteo.com/">Open-Meteo</a>. Data are adapted under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Airport reports come from <a href="https://aviationweather.gov/">NOAA Aviation Weather</a>. Surface wind on the chart is measured at Beijing Capital Airport.</p>
 <p><a href="https://jiaotong.baidu.com/">Baidu Maps</a> provides traffic conditions. <a href="https://firms.modaps.eosdis.nasa.gov/">NASA FIRMS</a> supplies VIIRS thermal detections over the previous 24 hours. Traffic, heat and gas concentrations are available for inspection. North 1.0 does not assign them direct weights.</p>
-<p>Earlier forecasts and comparative models come from the <a href="./old/interactive/">original Beijing AQI project</a> and its archived logs. IQAir, Caiyun and the earlier neural networks are historical series. The chart layout follows the original project’s adaptation of Our World in Data.</p></div>
+<p>Earlier forecasts and comparative models come from the <a href="./old/interactive/">original Beijing AQI project</a> and its archived logs. IQAir, Caiyun and the earlier neural networks are historical series. The chart layout follows the original project’s adaptation of Our World in Data. Map boundaries from Natural Earth.</p></div>
 </details>
 </section>
 <section id="model" aria-label="Forecast model" hidden>
 <p class="prose"><strong>North 1.0</strong> starts with Beijing’s latest PM₂.₅ measurement. For each of the next 24 hours it traces the wind backwards to estimate where the air will come from. It gives more weight to monitors closer to that point.</p>
 <p class="prose">Two hidden layers of 16 and 9 ReLU units adjust the forecast for incoming pollution, regional conditions, recent trends and weather. All weights were chosen by hand, without training.</p>
-<div id="explain"></div>
+<div id="explain">
+<label>Lead time <input id="explainHour" type="range" min="1" max="24" value="7"><output id="lead" for="explainHour"></output></label>
+<p class="prose" id="prediction" aria-live="polite"></p>
+</div>
 <details><summary>Inputs, weights and limitations</summary><div id="weights"></div></details>
 <a class="button" href="./core/model.mjs" download>Download model and weights</a>
 </section>

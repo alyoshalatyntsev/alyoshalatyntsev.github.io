@@ -1,4 +1,4 @@
-import {$,state as S,finite,fmt,stamp,esc,pair,hour,options,csv,clamp,iso} from './shared.js';
+import {$,state as S,finite,fmt,stamp,esc,hour,options,csv,clamp,iso} from './shared.js';
 const labels={pm:'PM₂.₅',pm10:'PM₁₀',cn:'China AQI',no2:'NO₂',o3:'O₃',co:'CO',so2:'SO₂',dust:'Dust',uv:'UV index',aod:'Aerosol depth',w100:'100 m wind',dir:'100 m bearing',w10:'10 m wind',dir10:'10 m bearing',w850:'850 hPa wind',d850:'850 hPa bearing',rh:'Humidity',temp:'Temperature',rain:'Precipitation',press:'Pressure',pbl:'Mixing height',vis:'Visibility',sun:'Solar radiation',cloud:'Cloud cover',wind:'Surface wind',bearing:'Bearing',pressure:'Pressure',dew:'Dew point',index:'Congestion index',speed:'Road speed',power:'Radiative power',confidence:'Confidence'};
 const units={pm:'µg/m³',pm10:'µg/m³',no2:'µg/m³',o3:'µg/m³',co:'mg/m³',so2:'µg/m³',dust:'µg/m³',w100:'m/s',dir:'°',w10:'m/s',dir10:'°',w850:'m/s',d850:'°',rh:'%',temp:'°C',rain:'mm',press:'hPa',pbl:'m',vis:'m',sun:'W/m²',cloud:'%',wind:'m/s',bearing:'°',pressure:'hPa',dew:'°C',speed:'km/h',power:'MW'};
 const sets={obs:['pm','pm10','cn','no2','o3','so2','co'],grid:['w100','dir','pm','pm10','no2','o3','co','so2','dust','aod','uv','w10','dir10','w850','d850','rh','temp','rain','press','pbl','vis','sun','cloud'],ground:['wind','bearing','temp','pressure','dew'],traffic:['index','speed'],fires:['power','confidence']};
@@ -7,7 +7,7 @@ const full=k=>labels[k]+(units[k]?' ('+units[k]+')':'');
 const val=(row,k)=>k==='confidence'?row[k]??'—':fmt(row[k],k==='co'||k==='index'||k==='aod'?2:1);
 const bearingKeys=['dir','dir10','d850','bearing'];
 const palette=['#247d8a','#59ac9d','#e3b942','#da7638','#b64345','#753772'];
-let rows=[],all=[],sort='name',descending=false,chosen='c0',set,kind,field,when;
+let rows=[],chosen='c0',set,kind,field,when;
 const km=r=>finite(r.lat)&&finite(r.lon)?Math.hypot((r.lat-39.9042)*111.2,(r.lon-116.4074)*85.3):null;
 function read(){
  const s=S.snapshot;kind=$('layer').value;field=$('variable').value;set=sets[kind];when=+$('mapHour').value;
@@ -17,7 +17,7 @@ function read(){
  else if(kind==='ground')points=s.ground[when]||{};
  else if(kind==='traffic')points=s.traffic;
  else points=s.fires;
- all=Object.entries(points).map(([id,p])=>{
+ const all=Object.entries(points).map(([id,p])=>{
    const [label,lat,lon,type]=S.places[id]??[];
    return {id,name:label||names[id]||p.sat||id,lat:lat??p.lat,lon:lon??p.lon,type,time:p.ms??p.time??(kind==='grid'?s.h+when:when)*hour,...p};
  });
@@ -27,22 +27,27 @@ function read(){
 }
 function columns(){return ['name','id','time','lat','lon',...set]}
 const title=k=>({name:'Location',id:'Code',time:'Beijing time',lat:'Latitude',lon:'Longitude'}[k]||full(k));
-function table(){
- const q=$('query').value.toLowerCase(),list=rows.filter(r=>(r.name+' '+r.id).toLowerCase().includes(q));
- list.sort((a,b)=>{
-   const x=a[sort],y=b[sort];if(x==null)return y==null?0:1;if(y==null)return -1;
-   return (descending?-1:1)*(typeof x==='number'?x-y:x.localeCompare(y));
- });
- $('tableTitle').textContent=list.length+' '+(kind==='fires'?'detections':'locations');
- const cols=['name',field,...set.filter(k=>k!==field),'time','id'];
- $('readings').innerHTML='<thead><tr>'+cols.map(k=>'<th data-sort="'+k+'" tabindex="0">'+esc(title(k))+(sort===k?(descending?' ▾':' ▴'):'')+'</th>').join('')+'</tr></thead><tbody>'+list.map(r=>'<tr tabindex="0" data-id="'+esc(r.id)+'" class="'+(chosen===r.id?'highlight':'')+'">'+cols.map(k=>'<td>'+esc(['name','id'].includes(k)?r[k]:k==='time'?stamp(r.time/hour):val(r,k))+'</td>').join('')+'</tr>').join('')+'</tbody>';
+const locationLabel=r=>r.name+' · '+r.id;
+function locations(){
+ const choices=rows.map(locationLabel).sort((a,b)=>a.localeCompare(b));
+ $('locations').innerHTML=choices.map(name=>'<option value="'+esc(name)+'"></option>').join('');
+ $('query').placeholder=kind==='fires'?'Find a detection':'Find a location or code';
+ $('query').disabled=!choices.length;
+}
+function choose(id){
+ chosen=id;
+ map();
+ detail();
 }
 function detail(){
  const r=rows.find(r=>r.id===chosen);
  if(!r){$('inspector').innerHTML='<p>No reports for the selected time and area.</p>';return}
- $('inspector').innerHTML='<h2>'+esc(r.name)+'</h2><p>'+esc(r.id)+' · '+stamp(r.time/hour)+'<br>'+(finite(r.lat)?r.lat.toFixed(3)+'° N, '+r.lon.toFixed(3)+'° E · '+Math.round(km(r))+' km':'Municipal monitor · coordinates unavailable')+'</p>'+
-   set.map(k=>pair(labels[k],val(r,k)+(units[k]&&finite(r[k])?' '+units[k]:''))).join('')+
-   (kind==='obs'&&S.points.has(r.id)?'<button style="margin-top:16px" id="overlay">Show on forecast chart</button>':'');
+ const reading=k=>esc(val(r,k))+(units[k]&&finite(r[k])?' '+units[k]:'');
+ const others=set.filter(k=>k!==field && r[k]!=null).map(k=>labels[k]+' '+reading(k));
+ $('inspector').innerHTML='<h2>'+esc(r.name)+'</h2><p>'+esc(r.id)+' · '+stamp(r.time/hour)+'<br>'+(finite(r.lat)?r.lat.toFixed(3)+'° N, '+r.lon.toFixed(3)+'° E · '+Math.round(km(r))+' km':'Coordinates unavailable')+'</p>'+
+   '<p><strong>'+labels[field]+' '+reading(field)+'</strong></p>'+
+   (others.length?'<details><summary>Other readings</summary><p>'+others.join(' · ')+'</p></details>':'')+
+   (kind==='obs'&&S.points.has(r.id)?'<button id="overlay">Show on forecast chart</button>':'');
  if($('overlay'))$('overlay').onclick=()=>{S.stations.add(r.id);S.data='live';S.cursor=Math.min(when,S.new.h);S.panel='both';S.pins.clear();S.showChart()};
 }
 function map(){
@@ -91,26 +96,28 @@ export function renderMap(rebuild=false){
    $('mapHour').innerHTML=options(times.map(t=>[t,k==='grid'?'+'+t+' h · '+stamp(s.h+t):stamp(+t)]));
    $('mapHourLabel').hidden=['traffic','fires'].includes(k);
    if(k==='obs'&&s.obsHour!=null)$('mapHour').value=s.obsHour;
-   sort='name';descending=false;chosen='c0';$('query').value='';
+   chosen='c0';$('query').value='';
  }
  read();
  const hint={grid:'Arrows point downwind.',ground:'Measured airport winds. Arrows point downwind.',fires:'VIIRS detections over 24 hours. Circle size indicates radiative power.'}[kind];
  $('networkNote').hidden=!hint;
  $('networkNote').textContent=hint||'';
- map();detail();table();
+ map();detail();locations();
 }
 export function initMap(){
  $('layer').onchange=()=>renderMap(true);
- for(const id of ['variable','area','mapHour'])$(id).onchange=()=>renderMap();
- $('query').oninput=table;
- for(const elem of [$('map'),$('readings')]){
-  elem.onclick=e=>{
-    const row=e.target.closest('[data-id]'),th=e.target.closest('[data-sort]');
-    if(row){chosen=row.dataset.id;map();detail();table();if(elem===$('readings'))$('inspector').scrollIntoView({block:'nearest'})}
-    if(th){descending=th.dataset.sort===sort?!descending:true;sort=th.dataset.sort;table()}
-  };
-  elem.onkeydown=e=>{if(e.key==='Enter')e.target.click()};
- }
+ for(const id of ['variable','area','mapHour'])$(id).onchange=()=>{$('query').value='';renderMap()};
+ $('query').oninput=e=>{
+   const term=e.target.value.trim().toLowerCase();
+   if(!term)return;
+   const hit=rows.find(r=>locationLabel(r).toLowerCase()===term||r.id.toLowerCase()===term||r.name.toLowerCase()===term);
+   if(hit)choose(hit.id);
+ };
+ $('query').onfocus=e=>e.target.select();
+ $('map').onclick=e=>{
+   const point=e.target.closest('[data-id]');
+   if(point){$('query').value='';choose(point.dataset.id)}
+ };
  $('pointsCsv').onclick=()=>csv('Beijing-'+kind,[columns().map(title),...rows.map(r=>columns().map(k=>k==='time'?iso(r.time/hour):r[k]))]);
 }
 
