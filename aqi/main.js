@@ -1,7 +1,7 @@
 import {$,state as S,fmt,stamp,esc,hour,get,options} from './shared.js?v=10';
 import {HIDDEN,SECOND,readout,us} from './core/model.mjs';
 import {PLACES} from './core/places.mjs';
-import {latest,readIssue} from './data.js?v=11';
+import {latest,readIssue} from './data.js?v=12';
 import {setupCharts,renderChart} from './charts.js?v=11';
 import {initScores,renderScores} from './accuracy.js?v=10';
 import {issueCharts} from './timelines.js?v=10';
@@ -42,6 +42,7 @@ async function load(initial=false){
   age>1.8?'The latest saved run is '+stamp(B.runs[B.h].at/hour)+'. Live data may be stale.':
   backup==='saved'?'Could not check for a new forecast. Showing the saved run from '+stamp(B.runs[B.h].at/hour)+'.':
   fail?.h>B.h?'The latest collection was incomplete. Showing the last successful issue.':
+  B.runs[B.h].readingsAt?'The '+stamp(B.h)+' reading arrived after this forecast. The model used the '+stamp(B.runs[B.h].obsHour)+' reading.':
   B.runs[B.h].obsHour<B.h?'The forecast uses a delayed reading from '+stamp(B.runs[B.h].obsHour)+'.':
   B.runs[B.h].mode==='partial'||B.runs[B.h].failed?'Some inputs are missing. See Data sources and units below.':'';
  notify(message);

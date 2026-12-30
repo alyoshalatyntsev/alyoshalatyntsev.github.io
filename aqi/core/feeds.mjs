@@ -94,6 +94,23 @@ export function readCSV(body,s,group,date){
   if(!rows)throw Error('No matching readings');
   return {count:rows,last};
 }
+const registers=[['china_cities','city'],['china_sites','station'],['beijing_all','local'],['beijing_extra','local']];
+const registerURL=(kind,day)=>'https://quotsoft.net/air/data/'+kind+'_'+day+'.csv';
+
+// An early issue may have used the previous hour's reading. Only download
+// the station tables once the city register has published this hour.
+export async function readLateMeasurements(h,pull=fetch){
+  const s={h,history:{}},day=ymd(h);
+  async function load([kind,group]){
+    const res=await pull(registerURL(kind,day),{signal:AbortSignal.timeout(12500)});
+    if(!res.ok){await res.body?.cancel();throw Error('HTTP '+res.status)}
+    readCSV(await res.text(),s,group,day);
+  }
+  await load(registers[0]);
+  if(!finite(s.history[h]?.c0?.pm))throw Error('Beijing reading not yet available');
+  await Promise.allSettled(registers.slice(1).map(load));
+  return s.history[h];
+}
 function modelURL(ids,kind,full){
   const air=kind==='air', url=air?'https://air-quality-api.open-meteo.com/v1/air-quality':'https://api.open-meteo.com/v1/forecast';
   const params={latitude:ids.map(k=>PLACES[k][1]).join(','),longitude:ids.map(k=>PLACES[k][2]).join(','),
@@ -226,9 +243,9 @@ export async function collect(at=Date.now(),pull=fetch,previous=null,loadIQAir){
   const depth=Math.min(3,Math.max(1,Math.ceil((h-last)/24)));
   for(let back=0;back<=depth;back++){
     const day=ymd(h-24*back);
-    for(const [kind,group] of [['china_cities','city'],['china_sites','station'],['beijing_all','local'],['beijing_extra','local']]){
+    for(const [kind,group] of registers){
       if(back>0&&group!=='city')continue;
-      queue(kind+' '+day,'https://quotsoft.net/air/data/'+kind+'_'+day+'.csv',x=>readCSV(x,s,group,day),'text');
+      queue(kind+' '+day,registerURL(kind,day),x=>readCSV(x,s,group,day),'text');
     }
   }
   // Isolate Beijing so a problem with one regional grid never suppresses the city.

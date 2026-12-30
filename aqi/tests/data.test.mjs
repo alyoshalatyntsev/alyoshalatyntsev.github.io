@@ -74,3 +74,17 @@ test('discover a separately captured IQAir comparison even when the issue hour h
   assert.equal((await latest(result.board)).board,result.board);
   assert.equal(calls.filter(p=>p.endsWith('board.json')).length,1);
 });
+
+test('a late measurement refreshes an already open chart without a new issue',async t=>{
+  const readingsAt=at+1800000,iqairAt=at+900000;
+  const before={...board,runs:{[h]:{at,fc,iqairAt}},city:{}};
+  const updated={...board,runs:{[h]:{at,fc,iqairAt,readingsAt}}};
+  const {calls}=simulate(t,(path,host)=>{
+    if(path.endsWith('status.json'))return Response.json({last:h,iqairAt,readingsAt});
+    return Response.json(host==='api.github.com'?updated:before);
+  });
+  const result=await latest(before);
+  assert.deepEqual(result.board,updated);
+  assert.equal((await latest(updated)).board,updated);
+  assert.equal(calls.filter(p=>p.endsWith('board.json')).length,2);
+});

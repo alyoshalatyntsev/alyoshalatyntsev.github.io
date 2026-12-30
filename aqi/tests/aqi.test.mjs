@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {us,predict} from '../core/model.mjs';
-import {tianqi,readCSV,finish,epoch,bjt} from '../core/feeds.mjs';
+import {tianqi,readCSV,readLateMeasurements,finish,epoch,bjt} from '../core/feeds.mjs';
 import {merge,publish,gzip,gunzip} from '../core/archive.mjs';
 import fs from 'node:fs';
 const at=Date.parse('2026-12-30T00:36:00+08:00'),h=epoch(at);
@@ -72,4 +72,21 @@ test('archive results match every eligible row for every horizon',()=>{
      assert.ok(Math.abs(error-metrics[m].mae)<.00501);
    }
  }
+});
+
+test('late measurements use the Beijing date and require a city reading for this exact hour',async()=>{
+  let stationRequests=0;
+  let time=1;
+  const load=async url=>{
+    assert.match(url,/_20261230\.csv$/);
+    if(url.includes('china_cities'))return new Response('date,hour,type,北京\n20261230,'+time+',PM2.5,50');
+    stationRequests++;
+    if(url.includes('china_sites'))return new Response('date,hour,type,1001A\n20261230,0,PM2.5,55');
+    return new Response('',{status:503});
+  };
+  await assert.rejects(readLateMeasurements(h,load));
+  assert.equal(stationRequests,0);
+  time=0;
+  assert.deepEqual(await readLateMeasurements(h,load),{c0:{pm:50},'1001A':{pm:55}});
+  assert.equal(stationRequests,3);
 });

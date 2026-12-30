@@ -1,15 +1,16 @@
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {collect, epoch, readIQAir} from './core/feeds.mjs';
-import {merge, summary} from './core/archive.mjs';
+import {collect, epoch, readIQAir, readLateMeasurements} from './core/feeds.mjs';
+import {merge, mergeReadings, summary} from './core/archive.mjs';
 
 const read = file => JSON.parse(readFileSync(file, 'utf8'));
 const write = (file, value, flag='w') => writeFileSync(file, JSON.stringify(value)+'\n', {flag});
 
 // This directory is a disposable checkout of the data branch. The ref update
 // publishes the index and its corresponding issue together, or neither.
-export async function collectHour(dir, at=Date.now(), gather=collect, getIQAir=readIQAir) {
+export async function collectHour(dir, at=Date.now(), gather=collect, getIQAir=readIQAir,
+    {getReadings=readLateMeasurements, automatic=false}={}) {
   const h = epoch(at);
   const boardFile = join(dir, 'board.json');
   const statusFile = join(dir, 'status.json');
@@ -17,28 +18,57 @@ export async function collectHour(dir, at=Date.now(), gather=collect, getIQAir=r
   if (previous && (!previous.runs?.[previous.h] || previous.latest !== previous.h)) {
     throw Error('Invalid forecast index');
   }
-  if (previous?.h >= h) {
+  // Both automatic triggers can arrive at any minute. Allow time for the
+  // hourly city register, except when recovering a gap or refreshing manually.
+  if(automatic && previous?.h === h-1 && new Date(at).getUTCMinutes()<20){
+    return {h,awaitingReadings:true};
+  }
+  if (previous?.h > h) return {h:previous.h,reused:true};
+  if (previous?.h === h) {
     const run=previous.runs[h];
-    if(previous.h!==h||!run.failed||run.fc.iqair)return {h:previous.h,reused:true};
-    // A second attempt in the same hour can fill a missing comparison.
-    // Keep the original file and all previously issued forecasts immutable.
-    let result;
-    try{result=await getIQAir(h)}
-    catch(e){return {h,reused:true,missing:[['IQAir',e.message]]}}
-    const {values,sourceHour,observed,site}=result;
-    const extra={h,at,sourceHour,observed,site,values};
-    const folder=join(dir,'issues'),file=join(folder,h+'-iqair.json');
-    mkdirSync(folder,{recursive:true});
-    write(file,extra,'wx');
-    run.fc.iqair=values;
-    run.iqairAt=at;
-    if(Number.isFinite(observed))(previous.city[sourceHour]??={}).iqair=observed;
-    write(boardFile,previous);
-    write(statusFile,{...read(statusFile),iqairAt:at});
-    if(JSON.stringify(read(boardFile).runs[h].fc.iqair)!==JSON.stringify(read(file).values)){
-      throw Error('IQAir comparison read-back failed');
+    // Keep issued forecasts, input timestamps and the original map immutable.
+    // A failed optional source must never discard another source's update.
+    const receipt={h,reused:true},updates={},missing=[];
+    const save=(name,data)=>{
+      const folder=join(dir,'issues'),file=join(folder,h+'-'+name+'.json');
+      mkdirSync(folder,{recursive:true});
+      write(file,{h,at,...data},'wx');
+    };
+    if(run.obsHour<h && !Number.isFinite(previous.city[h]?.pm)){
+      let rows;
+      try{rows=await getReadings(h)}
+      catch(e){missing.push(['Beijing',e.message])}
+      if(Number.isFinite(rows?.c0?.pm)){
+        save('readings',{rows});
+        mergeReadings(previous,{[h]:rows});
+        run.readingsAt=updates.readingsAt=at;
+        receipt.measurement=previous.city[h].us;
+      }
     }
-    return {h,reused:true,iqairAt:at,site,leads:values.slice(1).filter(Number.isFinite).length,readBack:true};
+    if(run.failed && !run.fc.iqair){
+      let result;
+      try{result=await getIQAir(h)}
+      catch(e){missing.push(['IQAir',e.message])}
+      if(result){
+        const {values,sourceHour,observed,site}=result;
+        save('iqair',{sourceHour,observed,site,values});
+        run.fc.iqair=values;
+        run.iqairAt=updates.iqairAt=at;
+        if(Number.isFinite(observed))(previous.city[sourceHour]??={}).iqair=observed;
+        receipt.site=site;
+        receipt.leads=values.slice(1).filter(Number.isFinite).length;
+      }
+    }
+    if(missing.length)receipt.missing=missing;
+    if(!Object.keys(updates).length)return receipt;
+    write(boardFile,previous);
+    write(statusFile,{...read(statusFile),...updates});
+    const saved=read(boardFile);
+    if(updates.iqairAt && JSON.stringify(saved.runs[h].fc.iqair)!==
+        JSON.stringify(read(join(dir,'issues',h+'-iqair.json')).values))throw Error('IQAir comparison read-back failed');
+    if(updates.readingsAt && saved.city[h].pm!==read(join(dir,'issues',h+'-readings.json')).rows.c0.pm)
+      throw Error('Measurement read-back failed');
+    return {...receipt,...updates,readBack:true};
   }
   const issue = await gather(at, fetch, previous);
   if (issue.h !== h || epoch(issue.at) !== h) throw Error('Unexpected issue hour');
@@ -65,7 +95,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (!process.argv[2]) throw Error('Specify the data directory');
   const dir = resolve(process.argv[2]);
   if (!existsSync(join(dir, 'board.json'))) throw Error('The data checkout is missing');
-  const result = await collectHour(dir);
+  const automatic=['repository_dispatch','schedule'].includes(process.env.GITHUB_EVENT_NAME);
+  const result = await collectHour(dir,Date.now(),collect,readIQAir,{automatic});
   console.log(JSON.stringify(result));
   if (result.retry) process.exitCode = 2;
 }

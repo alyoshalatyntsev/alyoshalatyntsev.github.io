@@ -5,11 +5,8 @@ import {drivers,failedFeeds} from './graphics.mjs';
 
 export const catalogue=Object.fromEntries(Object.entries(PLACES).map(([id,p])=>[id,p.slice(0,4)]));
 const limit=(dict,cut)=>Object.fromEntries(Object.entries(dict).filter(([h])=>Number(h)>=cut));
-export function merge(board,s){
-  const high=Math.max(board?.h??0,s.h);
-  const city=limit(board?.city||{},high-24*45),runs=limit(board?.runs||{},high-24*45);
-  const lines=limit(board?.lines||{},high-24*4);
-  for(const [t,rows] of Object.entries(s.history)){
+export function mergeReadings({city,lines},history){
+  for(const [t,rows] of Object.entries(history)){
     const c=rows.c0;
     if(c){
       const o=city[t]??={};
@@ -21,6 +18,12 @@ export function merge(board,s){
       if(finite(p.pm)||finite(p.cn))l[id]=[p.pm??l[id]?.[0]??null,p.cn??l[id]?.[1]??null];
     }
   }
+}
+export function merge(board,s){
+  const high=Math.max(board?.h??0,s.h);
+  const city=limit(board?.city||{},high-24*45),runs=limit(board?.runs||{},high-24*45);
+  const lines=limit(board?.lines||{},high-24*4);
+  mergeReadings({city,lines},s.history);
   for(const [h,a] of Object.entries(s.analysis)){
     if(finite(a.w100))(city[h]??={}).w100=a.w100;
   }
