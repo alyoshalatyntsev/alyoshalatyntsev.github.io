@@ -3,22 +3,14 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Beijing air quality</title>
-<meta name="theme-color" content="#122e48">
-<link rel="icon" href="./mark.svg">
-<link rel="stylesheet" href="./style.css">
-<script type="module" src="./main.js"></script>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./style.css?v=2">
+<script type="module" src="./main.js?v=2"></script>
 </head>
 <body>
-<header><div class="wrap bar">
-<a class="brand" href="#forecast"><img src="./mark.svg" alt="" width="34" height="34">Beijing air quality</a>
-<nav aria-label="View"><a href="#forecast">Forecast</a><a href="#network">Network</a><a href="#accuracy">Accuracy</a><a href="#model">Model</a><a href="#sources">Data</a></nav>
-<div class="stamp"><span id="asof">Checking readings…</span><button class="icon" id="reload" title="Check for new data" aria-label="Check for new data"><svg viewBox="0 0 24 24"><path d="M20 6v6h-6M20 12a8 8 0 1 0-2 5"/></svg></button></div>
-</div></header>
 <main class="wrap">
 <div id="notice" role="status" hidden></div>
-<section id="forecast" hidden>
-<div class="heading"><h1>Forecasts and observations</h1><div class="tabs" id="dataset"><button data-v="live">Recent</button><button data-v="replay">Archive replay</button></div></div>
-<div id="summary"></div>
+<section id="forecast" aria-label="Beijing AQI" hidden>
 <div class="tools">
 <div class="tabs" id="panel"><button data-v="both">Both</button><button data-v="us">US AQI</button><button data-v="cn">China AQI</button></div>
 <div class="tabs" id="horizon"><button data-v="7">7 hours</button><button data-v="24">24 hours</button><button data-v="custom">Custom</button></div>
@@ -28,55 +20,61 @@
 <button id="edit"><svg viewBox="0 0 24 24"><path d="M3 6h6m4 0h8M3 18h10m4 0h4M9 3v6m8 6v6M3 12h2m4 0h12M5 9v6"/></svg> Edit lines</button>
 <button id="chartCsv" title="Download chart data as CSV"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>CSV</button>
 </div>
-<p class="hint" id="guide"></p>
+<div id="guide" hidden></div>
 <div id="charts"></div>
 <div class="timeline">
 <button id="play" class="icon" aria-label="Play through hours" title="Play through hours">▶</button>
-<div><label for="cursor">Last issue shown</label><div id="clock"></div></div><input id="cursor" type="range" step="1" aria-label="Last issue shown">
+<div><label for="cursor">Through</label><div id="clock"></div></div><input id="cursor" type="range" step="1" aria-label="Through">
 <button id="latest">Latest</button><label>History <select id="duration"><option value="24">24 h</option><option value="48">48 h</option><option value="72" selected>3 days</option><option value="120">5 days</option><option value="168">7 days</option></select></label>
 <label>Every <select id="stride"><option value="1">hour</option><option value="2">2 h</option><option value="3" selected>3 h</option><option value="6">6 h</option><option value="12">12 h</option><option value="24">24 h</option></select></label>
 </div>
+<div class="tools history"><div class="tabs" id="dataset"><button data-v="live">Recent</button><button data-v="replay">Archive replay</button></div>
+<div class="stamp"><span id="asof" title="Latest update in Beijing time"></span><button class="icon" id="reload" title="Check for new data" aria-label="Check for new data"><svg viewBox="0 0 24 24"><path d="M20 6v6h-6M20 12a8 8 0 1 0-2 5"/></svg></button></div></div>
 <div id="chartNote" class="note"></div>
 </section>
-<section id="network" hidden>
-<div class="heading"><h1>Northern China monitoring network</h1><button id="pointsCsv">Download CSV</button></div>
-<p id="networkNote"></p>
+<section id="accuracy" aria-label="Forecast error by lead time" hidden>
+<div class="tools"><div class="tabs" id="scoreMode"><button data-v="archive">Archive test</button><button data-v="live">Live forecasts</button></div><label>Measure <select id="metric"><option value="mae">Mean absolute error</option><option value="bias">Mean signed error</option><option value="rmse">Root mean square error</option></select></label>
+<div class="grow"></div><button id="errorsCsv">Download matched errors</button></div>
+<p id="scoreCaption"></p><div id="scoreLegend" class="legend"></div><div id="scorePlot"></div>
+<details><summary>Errors by lead time</summary>
+<div id="scoreTable" class="scroll"></div><p class="note" id="testNote"></p>
+</details>
+</section>
+<section id="network" aria-label="Monitoring network" hidden>
 <div class="tools selectors"><label>Layer <select id="layer"><option value="obs">Measurements</option><option value="grid">Forecast grid</option><option value="ground">Airport weather</option><option value="traffic">Road traffic</option><option value="fires">Satellite heat</option></select></label><select aria-label="Variable" id="variable"></select>
 <label id="areaLabel">Area <select id="area"><option value="all">Northern China</option><option value="close">Within 200 km</option><option value="bj">Beijing area</option></select></label>
 <label id="mapHourLabel">Time <select id="mapHour"></select></label>
+<div class="grow"></div><button id="pointsCsv">Download CSV</button>
 </div>
+<p id="networkNote" class="note"></p>
 <div class="mapbox"><div id="map"></div><aside id="inspector"></aside></div>
-<div class="tools tabletools"><h2 id="tableTitle">All locations</h2><input id="query" type="search" placeholder="Find a location or code" aria-label="Search stations"></div>
+<details id="locations"><summary id="tableTitle">Locations</summary>
+<div class="tools tabletools"><input id="query" type="search" placeholder="Find a location or code" aria-label="Search stations"></div>
 <div class="scroll"><table id="readings"></table></div>
-<p class="note">Select a row or map point to inspect it. Municipal sites without verified coordinates are listed in the table. The weather grid is modelled. Airport wind is measured. Satellite detections include fires and industrial heat sources. Boundaries from Natural Earth.</p>
-</section>
-<section id="accuracy" hidden>
-<div class="heading"><h1>Forecast error by lead time</h1><button id="errorsCsv">Download matched errors</button></div>
-<div class="tools"><div class="tabs" id="scoreMode"><button data-v="archive">Archive test</button><button data-v="live">Live forecasts</button></div><label>Measure <select id="metric"><option value="mae">Mean absolute error</option><option value="bias">Mean signed error</option><option value="rmse">Root mean square error</option></select></label></div>
-<p id="scoreCaption"></p><div id="scoreLegend" class="legend"></div><div id="scorePlot"></div>
-<div id="scoreTable" class="scroll"></div><p class="note" id="testNote"></p>
-</section>
-<section id="model" hidden>
-<div class="heading"><h1>Inside the forecast</h1><a class="button" href="./core/model.mjs" download>Model and weights</a></div>
-<p class="prose">North 1.0 starts with Beijing’s latest measured PM₂.₅ concentration. For each of the next 24 hours it traces the wind back over the region and looks up what nearby monitors read when the forecast was made. Two layers of hand-written ReLU units adjust the estimate for pollution moving into Beijing, the wider background, the local trend and weather. All weights were fixed before testing.</p>
-<div id="explain"></div>
-<details><summary>Inputs, weights and limitations</summary><div id="weights"></div></details>
-</section>
-<section id="sources" hidden>
-<div class="heading"><h1>Hourly data archive</h1><a id="raw" class="button" download>Download full issue</a></div>
+<p class="note">The table includes stations without verified coordinates. Map boundaries from Natural Earth.</p>
+</details>
+<div id="sources" class="tools"><label>Saved issue <select id="saved"></select></label>
+<div class="grow"></div><a id="raw" class="button" download>Download full issue</a></div>
+<details><summary>Data sources and units</summary>
 <p id="sourceNote"></p>
-<div class="tools"><label>Saved issue <select id="saved"></select></label><button id="useIssue">Inspect on map</button></div>
-<p class="note">The list covers the last 45 days of hourly forecasts. <a href="https://github.com/alyoshalatyntsev/alyoshalatyntsev.github.io/tree/aqi-data/issues">All saved forecasts</a> · <a href="https://github.com/alyoshalatyntsev/alyoshalatyntsev.github.io/actions/workflows/aqi.yml">Collection log</a></p>
 <div id="sourceTable" class="scroll"></div>
-<h2>Sources and units</h2>
+<p class="note">The list covers the last 45 days. <a href="https://github.com/alyoshalatyntsev/alyoshalatyntsev.github.io/tree/aqi-data/issues">All saved forecasts</a> · <a href="https://github.com/alyoshalatyntsev/alyoshalatyntsev.github.io/actions/workflows/aqi.yml">Collection log</a></p>
 <div class="prose">
 <p>City and station measurements come from CNEMC and Beijing MEMC via <a href="https://quotsoft.net/air/">QuotSoft</a>. US AQI here means the hourly PM₂.₅ reading mapped through the <a href="https://www.epa.gov/aqs">EPA</a> breakpoints. It is a proxy for comparison, distinct from an official daily AQI or NowCast. China AQI is the published multi-pollutant index. The Chinese forecast comes from <a href="https://tianqi.2345.com/air-54511.htm">2345 Tianqi</a>.</p>
 <p>Air composition uses the <a href="https://atmosphere.copernicus.eu/">Copernicus Atmosphere Monitoring Service</a> global forecast via <a href="https://open-meteo.com/en/docs/air-quality-api">Open-Meteo</a>. Meteorological forecasts and 100 m wind analyses are from <a href="https://open-meteo.com/">Open-Meteo</a>. Data are adapted under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Airport reports come from <a href="https://aviationweather.gov/">NOAA Aviation Weather</a>. Surface wind on the chart is measured at Beijing Capital Airport.</p>
 <p><a href="https://jiaotong.baidu.com/">Baidu Maps</a> provides traffic conditions. <a href="https://firms.modaps.eosdis.nasa.gov/">NASA FIRMS</a> supplies VIIRS thermal detections over the previous 24 hours. Traffic, heat and gas concentrations are available for inspection. North 1.0 does not assign them direct weights.</p>
 <p>Earlier forecasts and comparative models come from the <a href="./old/interactive/">original Beijing AQI project</a> and its archived logs. IQAir, Caiyun and the earlier neural networks are historical series. The chart layout follows the original project’s adaptation of Our World in Data.</p></div>
+</details>
+</section>
+<section id="model" aria-label="Forecast model" hidden>
+<p class="prose"><strong>North 1.0</strong> starts with Beijing’s latest PM₂.₅ measurement. For each of the next 24 hours it traces the wind backwards to estimate where the air will come from. It gives more weight to monitors closer to that point.</p>
+<p class="prose">Two hidden layers of 16 and 9 ReLU units adjust the forecast for incoming pollution, regional conditions, recent trends and weather. All weights were chosen by hand, without training.</p>
+<div id="explain"></div>
+<details><summary>Inputs, weights and limitations</summary><div id="weights"></div></details>
+<a class="button" href="./core/model.mjs" download>Download model and weights</a>
 </section>
 <div id="loading">Loading the latest saved readings…</div>
 </main>
-<footer class="wrap"><span>All times in Beijing · UTC+8</span><a href="./old/">Old dashboard</a><a href="#sources">Sources and downloads</a></footer>
+<footer class="wrap"><span>Beijing time · UTC+8</span><a href="./old/">Old dashboard</a></footer>
 <dialog id="lines"><form method="dialog"><div class="heading"><h2>Forecasts and stations</h2><button class="icon" aria-label="Close">×</button></div></form><div id="lineOptions"></div><h3>Station overlays</h3><input id="stationSearch" type="search" placeholder="Search stations or city names" aria-label="Find a station"><div id="stationOptions"></div><form method="dialog"><button class="primary">Done</button></form></dialog>
 </body></html>

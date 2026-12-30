@@ -43,7 +43,7 @@ function detail(){
  $('inspector').innerHTML='<h2>'+esc(r.name)+'</h2><p>'+esc(r.id)+' · '+stamp(r.time/hour)+'<br>'+(finite(r.lat)?r.lat.toFixed(3)+'° N, '+r.lon.toFixed(3)+'° E · '+Math.round(km(r))+' km':'Municipal monitor · coordinates unavailable')+'</p>'+
    set.map(k=>pair(labels[k],val(r,k)+(units[k]&&finite(r[k])?' '+units[k]:''))).join('')+
    (kind==='obs'&&S.points.has(r.id)?'<button style="margin-top:16px" id="overlay">Show on forecast chart</button>':'');
- if($('overlay'))$('overlay').onclick=()=>{S.stations.add(r.id);S.data='live';S.cursor=Math.min(when,S.new.h);S.panel='both';location.hash='forecast'};
+ if($('overlay'))$('overlay').onclick=()=>{S.stations.add(r.id);S.data='live';S.cursor=Math.min(when,S.new.h);S.panel='both';S.pins.clear();S.showChart()};
 }
 function map(){
  const w=Math.max(270,$('map').clientWidth),height=Math.max(296,Math.min(w*.75,526)),bar=52;
@@ -94,7 +94,9 @@ export function renderMap(rebuild=false){
    sort='name';descending=false;chosen='c0';$('query').value='';
  }
  read();
- $('networkNote').textContent='Issue of '+stamp(s.at/hour)+' · '+(kind==='grid'?'Model forecasts for '+stamp(s.h+when)+'. Wind vectors point downwind.':kind==='fires'?'VIIRS over the last 24 hours. Circle size indicates radiative power.':kind==='obs'?'City means and individual monitors. The table also includes sites without coordinates.':kind==='traffic'?'Congestion and road speeds at the reporting time.':'Measured airport winds. Vectors point downwind.');
+ const hint={grid:'Arrows point downwind.',ground:'Measured airport winds. Arrows point downwind.',fires:'VIIRS detections over 24 hours. Circle size indicates radiative power.'}[kind];
+ $('networkNote').hidden=!hint;
+ $('networkNote').textContent=hint||'';
  map();detail();table();
 }
 export function initMap(){

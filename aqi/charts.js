@@ -113,16 +113,9 @@ function plot(p,lines){
  div.onpointerleave=clear;div.onblur=clear;
  div.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();show(clamp(focusHour+(e.key==='ArrowRight'?1:-1),a,b),null,false)}else if(e.key==='Escape')clear()};
 }
-function summary(){
- const B=base(),t=S.cursor;
- const last=Object.keys(B.city).map(Number).filter(h=>h<=t&&finite(B.city[h].us)).at(-1);
- const o=B.city[last]||{};
- const issued=Object.keys(B.runs).map(Number).filter(h=>h<=t&&B.runs[h].fc.net).at(-1);
- const fc=B.runs[issued]?.fc.net||[];
- const stat=(v,k,n,future=false)=>'<div class="stat '+(future?'future':'')+'"><strong>'+fmt(v)+'</strong><span>'+k+'</span><small>'+n+'</small></div>';
- $('summary').innerHTML=stat(o.us,'US AQI',finite(o.pm)?fmt(o.pm)+' µg/m³ PM₂.₅':stamp(last))+stat(o.cn,'China AQI',stamp(last))+[7,24].map(h=>stat(fc[h],'US AQI · +'+h+' h',finite(issued)?stamp(issued+h):'No forecast',true)).join('');
- const lag=finite(issued)&&issued<t?' Last available model run at '+stamp(issued)+'.':'';
- $('guide').innerHTML=(S.data==='replay'?'Replay of saved inputs. ':'')+'Each coloured line starts at its issue hour and runs up to '+span()+' hours. Dark lines show measurements. Tap a line to pin it.'+lag+(S.pins.size?' <button id="unpin">Clear pins</button>':'');
+function updatePins(){
+ $('guide').hidden=!S.pins.size;
+ $('guide').innerHTML=S.pins.size?'<button id="unpin">Clear pins</button>':'';
  if($('unpin'))$('unpin').onclick=()=>{S.pins.clear();renderChart()};
 }
 export function renderChart(){
@@ -133,7 +126,7 @@ export function renderChart(){
  S.end=Math.max(...ts);S.start=Math.min(...ts);
  S.cursor=clamp(S.cursor??S.end,S.start,S.end);
  Object.assign($('cursor'),{min:S.start,max:S.end,value:S.cursor});$('clock').textContent=stamp(S.cursor);
- summary();display=[];
+ updatePins();display=[];
  const panels=S.panel==='both'?['us','cn']:[S.panel];
  if(S.data==='live')panels.push('wind');
  $('charts').innerHTML=panels.map(p=>{
@@ -142,7 +135,9 @@ export function renderChart(){
    return '<div class="graph"><div class="graphhead"><h2>'+titles[p]+'</h2><div class="legend">'+legend+'</div></div><div class="plot" tabindex="0" aria-label="Inspect time series with the left and right keys" id="plot-'+p+'"></div></div>';
  }).join('');
  for(const [p,lines] of display){if(lines.length)plot(p,lines);else $('plot-'+p).innerHTML='<p class="empty">No readings in this window. Change the time or the lines shown.</p>'}
- $('chartNote').innerHTML=S.data==='live'?'US AQI uses hourly PM₂.₅. China AQI is the official city index. Dashed wind is measured at Beijing Capital Airport. The 100 m line is a weather analysis. <a href="#sources">Data sources</a><p>Earlier models stop at the last archived issue on 28 December. The new model starts at launch. Gaps mark hours without a saved issue or reading.</p>':'North 1.0 and Upwind were calculated retrospectively from inputs saved at each issue. Other forecasts were logged at the time. The shaded interval shows what happened after the cutoff. <a href="#accuracy">Compare errors</a>';
+ $('chartNote').textContent=S.data==='live'
+   ?'Beijing time (UTC+8). Tap a line to pin it. US AQI uses hourly PM₂.₅. The 100 m wind is modelled, and surface wind is measured at Beijing Capital Airport.'
+   :'The shaded interval shows what happened after the cutoff. North 1.0 and Upwind use archived inputs. Other forecasts were logged at the time.';
 }
 function change(){S.pins.clear();renderChart()}
 function stop(){clearInterval(timer);timer=null;$('play').textContent='▶';$('play').ariaLabel='Play through hours'}
@@ -156,7 +151,7 @@ export function setupCharts(){
  for(const id of ['panel','horizon','dataset'])$(id).onclick=async e=>{
    const v=e.target.dataset.v;if(!v)return;stop();
    if(id==='dataset'){
-     if(v==='replay'&&!S.replay)await S.loadReplay();
+     if(v==='replay'&&!S.replay)return;
      S.data=v;S.cursor=null;
      if(v==='replay'){
        const ts=Object.keys(S.replay.runs).map(Number);
