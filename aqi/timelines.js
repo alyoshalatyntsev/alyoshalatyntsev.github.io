@@ -1,5 +1,5 @@
 import {$,state as S,day,clock,stamp,finite,fmt,esc,key,color,names,path,clamp,ticks,focusLines,hour,forecastTypes} from './shared.js?v=20';
-import {drivers,failedFeeds} from './core/graphics.mjs';
+import {drivers,failedFeeds} from './core/graphics.mjs?v=23';
 import {penalties,weekly} from './core/errors.mjs?v=10';
 import {forecastAxis,markTimes} from './forecast-axis.js?v=22';
 import {pointReadout} from './point-readout.js?v=20';
@@ -136,7 +136,7 @@ export function performanceChart(board,averaged,range){
 const factors=[
   ['traffic','Traffic','#078560'],['so2','Regional SO₂','#ba7810'],['pm','Regional PM₂.₅','#c43774'],
   ['w10','10 m wind','#248bad',true],['rh','Humidity','#915528',true],['pbl','Mixing height','#5944b2',true],
-  ['factory','Factory heat','#1e67d1',false,true],['field','Other daytime heat','#e45f1e',false,true],['bj','Beijing PM₂.₅','#16232d']
+  ['factory','Persistent nighttime heat','#1e67d1',false,true],['field','Other daytime heat','#e45f1e',false,true],['bj','Beijing PM₂.₅','#16232d']
 ];
 const feeds=[
   ['air','Air quality','#1f74c6'],['ground','Airports','#d16326'],['grid','Forecast grid','#078560'],

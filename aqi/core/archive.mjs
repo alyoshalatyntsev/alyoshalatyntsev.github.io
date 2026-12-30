@@ -41,6 +41,9 @@ export function merge(board,s){
 export function summary(s){
   return {h:s.h,beijing:bjt(s.h),at:s.at,mode:s.mode,observation:s.obsHour,pm:s.history[s.obsHour]?.c0?.pm,
     stationsAndCities:s.count,grid:Object.keys(s.grid).length,leads:(s.fc.net?.length??1)-1,
+    profiles:Object.keys(s.profiles?.cities||{}).length,heat24h:s.fires?.length,
+    heatWeek:s.heat&&{asOf:bjt(s.heat.h),radiusKm:s.heat.radiusKm,bySatellite:s.heat.counts,
+      persistent:s.heat.sites.length,otherRepeat:s.heat.repeated?.length,missing:s.heat.missing},
     missing:Object.entries(s.status).filter(([,v])=>!v.ok).map(([k,v])=>[k,v.reason])};
 }
 export const runkey=h=>'issues/'+h;

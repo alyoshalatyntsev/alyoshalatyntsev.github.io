@@ -5,7 +5,7 @@
 <title>Beijing air quality</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="./style.css?v=22">
-<script type="module" src="./main.js?v=22"></script>
+<script type="module" src="./main.js?v=23"></script>
 </head>
 <body>
 <main class="wrap">
@@ -104,6 +104,7 @@
 </div>
 <details><summary>Data sources and units</summary>
 <p id="sourceNote"></p>
+<p id="satelliteCounts" hidden></p>
 <a id="raw" class="button" download>Download full issue</a>
 <a id="iqairFile" hidden></a>
 <p id="missingFeeds" class="note" hidden></p>
@@ -111,10 +112,12 @@
 <div class="prose">
 <p>City and station measurements come from CNEMC and Beijing MEMC via <a href="https://quotsoft.net/air/">QuotSoft</a>. US AQI here means the hourly PM₂.₅ reading mapped through the <a href="https://www.epa.gov/aqs">EPA</a> breakpoints. It is a proxy for comparison, distinct from an official daily AQI or NowCast. China AQI is the published multi-pollutant index. <a href="https://www.iqair.cn/cn-en/air-quality/china/beijing/beijing">IQAir</a> reports its own US AQI and hourly forecasts. Caiyun via Xiaomi Weather and <a href="https://tianqi.2345.com/air-54511.htm">2345 Tianqi</a> supply China AQI forecasts.</p>
 <p>Air composition uses the <a href="https://atmosphere.copernicus.eu/">Copernicus Atmosphere Monitoring Service</a> global forecast via <a href="https://open-meteo.com/en/docs/air-quality-api">Open-Meteo</a>. Meteorological forecasts and 100 m wind analyses are from <a href="https://open-meteo.com/">Open-Meteo</a>. Data are adapted under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Airport reports come from <a href="https://aviationweather.gov/">NOAA Aviation Weather</a>. Surface wind on the chart is measured at Beijing Capital Airport.</p>
-<p><a href="https://jiaotong.baidu.com/">Baidu Maps</a> provides traffic conditions. <a href="https://firms.modaps.eosdis.nasa.gov/active_fire/">NASA FIRMS</a> supplies VIIRS thermal detections. The satellite map covers 24 hours. A recurring heat source is a 0.02° cell detected on at least five days in a week, including three nights. These may be factories. Brightness is the highest nighttime satellite pixel temperature. Clouds can hide a source.</p>
-<p>Each line in the activity chart uses its available readings from the past week. A city or heat source 150 km from Beijing has 37% of the weight of one in the centre. Factory heat uses the strongest pass per recurring cell each night. Other daytime heat sums the remaining daytime detections. Wind, humidity and mixing height use the Beijing weather grid. Astra 3 has no direct weights for traffic, heat or gases.</p>
+<p>Wind arrows show the modelled temperature difference between 120 m and 2 m where profiles are available. A positive value means warmer air above cooler surface air. The downloadable issue includes hourly <a href="https://open-meteo.com/en/docs">weather profiles</a> from 24 hours before to 24 hours after the issue. Airport visibility marked &gt; is a lower bound.</p>
+<p><a href="https://firms.modaps.eosdis.nasa.gov/content/active_fire/">NASA FIRMS</a> supplies VIIRS and MODIS heat detections. The 24-hour map covers about 1,000 km around Beijing. Older issues cover 600 km. Persistent cells (0.02°) have VIIRS detections on at least five days and three nights in the past week. Other repeat cells have detections on at least two days across either instrument.</p>
+<p>The temperature map shows the highest nighttime VIIRS brightness temperature in each cell. Squares mark persistent cells and circles mark other repeat cells seen that night. Clouds can hide sources. Heat alone cannot identify factories or measure their emissions.</p>
+<p>Each activity line uses its available readings from the past week. A city or heat source 150 km from Beijing has 37% of the weight of one in the centre. Both heat lines use VIIRS within 600 km for consistency. Nighttime heat uses the strongest reading per persistent cell each night. Other daytime heat sums the remaining daytime detections. <a href="https://jiaotong.baidu.com/">Baidu Maps</a> provides traffic conditions. Wind, humidity and mixing height use the Beijing weather grid. Astra 3 has no direct weights for traffic, heat or gases.</p>
 <p>Each Voronoi cell shows the US AQI of the nearest site. The maps use measured PM₂.₅ through the issue hour, then Astra 3 for Beijing and CAMS for other cities. Arrows show Open-Meteo winds at 10 and 100 m above ground. Circles indicate calm or variable wind. Mixing height is the modelled atmospheric boundary layer height in metres. The value above each map is for Beijing.</p>
-<p>For the first three runs on 30 December, missing historical winds were filled in later from Open-Meteo. Map outlines come from DataV. Earlier forecasts come from the original Beijing AQI project. The chart layout follows the original project’s adaptation of Our World in Data.</p></div>
+<p>For the first three runs on 30 December, missing historical winds were filled in later from Open-Meteo. Map outlines come from DataV and <a href="https://www.naturalearthdata.com/downloads/50m-physical-vectors/50m-land/">Natural Earth</a>. Earlier forecasts come from the original Beijing AQI project. The chart layout follows the original project’s adaptation of Our World in Data.</p></div>
 </details>
 </section>
 <section id="model" aria-label="Forecast model" hidden>

@@ -1,7 +1,7 @@
 import {$,state as S,stamp,finite,fmt,tabs,esc,key,color,names,path,clamp,ticks,hour,focusLines,forecastTypes,defaultLines} from './shared.js?v=20';
 import {us} from './core/model.mjs';
 import {forecastAxis,markTimes} from './forecast-axis.js?v=22';
-import {renderScores} from './accuracy.js?v=22';
+import {renderScores} from './accuracy.js?v=23';
 import {pointReadout} from './point-readout.js?v=20';
 const titles={us:'US AQI',cn:'China AQI',wind:'Wind speed, m/s'};
 const overlays=['#994862','#437576','#7259a1','#80662a','#5a809e'];

@@ -28,7 +28,7 @@ function view(radius,lat=cy,lon=cx){
   const inside=p=>located(p)&&x(p.lon)>=0&&x(p.lon)<=size&&y(p.lat)>=0&&y(p.lat)<=size;
   return {x,y,k,inside,radius};
 }
-const region=view(636),city=view(100,40.24,116.47),near=view(305);
+const region=view(636),wide=view(1050),city=view(100,40.24,116.47),near=view(305);
 function ringD(line,v){
   let d='';
   for(let i=0;i<line.length;i+=2)d+=(i?'L':'M')+f(v.x(line[i]))+' '+f(v.y(line[i+1]));
@@ -38,13 +38,15 @@ function ringD(line,v){
 function basemaps(){
   if($('mapDefs').firstChild)return;
   let defs='';
-  for(const [id,v] of Object.entries({region,city,near})){
+  for(const [id,v] of Object.entries({region,wide,city,near})){
     const lines=S.outlines.region.map(line=>ringD(line,v));
     if(id==='region')landPaths.push(...lines.map(d=>new Path2D(d)));
     const land=lines.map(d=>'<path d="'+d+'"/>').join('');
+    const neighbours=v===wide?(S.outlines.wideLand||[]).map(line=>
+      '<path d="'+ringD(line,v)+'" fill="#f7f6f1" stroke="#cdd1ce"/>').join(''):'';
     // At city scale the coarse provincial outline would double the district border.
     const districts=id==='city'?S.outlines.beijing.map(line=>'<path d="'+ringD(line,v)+'"/>').join(''):'';
-    defs+='<g id="land-'+id+'" fill="#f3f2ed">'+(id==='city'?'<rect width="540" height="540"/>':land)+'</g>'+
+    defs+='<g id="land-'+id+'" fill="#f3f2ed">'+neighbours+(id==='city'?'<rect width="540" height="540"/>':land)+'</g>'+
       '<g id="lines-'+id+'" fill="none" stroke="#bdbfba" stroke-width="1.1">'+
       (id==='city'?'<g stroke="#697678" stroke-width="3.5">'+districts+'</g><g fill="#f3f2ed" stroke="none">'+districts+'</g>'+districts:
       land+'<path d="'+lines[0]+'" stroke="#5d696d" stroke-width="1.8"/>')+'</g>';
@@ -56,11 +58,11 @@ function frame(title,body,area='region',bounds='0 0 540 540'){
   return '<svg role="img" aria-label="'+esc(title)+'" viewBox="'+bounds+'"><use href="#land-'+area+'"/>'+body+'</svg>';
 }
 function rings(v){
-  return [300,600].map(d=>'<circle cx="270" cy="270" r="'+f(v.k*d)+'" stroke="#88969b" stroke-dasharray="4 4" fill="none"/>'
+  return (v===wide?[300,600,1000]:[300,600]).map(d=>'<circle cx="270" cy="270" r="'+f(v.k*d)+'" stroke="#88969b" stroke-dasharray="4 4" fill="none"/>'
     +label(270,270-v.k*d+5,d+' km')).join('');
 }
 function cities(v,points){
-  const ids=v===region?[0,1,2,4,6,11,13,22,24,28,37,38]:v===near?[0,1,2,3,4,5,6,7,10,11,14]:[0];
+  const ids=v===wide?[0,13,22,23,27,28,29,37,38,53]:v===region?[0,1,2,4,6,11,13,22,24,28,37,38]:v===near?[0,1,2,3,4,5,6,7,10,11,14]:[0];
   const occupied=points.map(p=>[v.x(p.lon),v.y(p.lat),p.r||4,p.r||4]);
   return ids.map(i=>{
     const p=place('c'+i);
@@ -82,15 +84,15 @@ function marker(p,v){
     '<circle cx="'+f(x)+'" cy="'+f(y)+'" r="'+f(r)+'"';
   return shape+' fill="'+p.ink+'" stroke="white" stroke-width=".85"><title>'+esc(p.tip)+'</title>'+(p.square?'</rect>':'</circle>');
 }
-function pair(id,title,legend,points,when,zoom='city'){
+function pair(id,title,legend,points,when,zoom='city',radius=600){
   const panel=(area,v,where)=>{
     const selected=points.filter(p=>v.inside(p)&&(area!=='near'||distance(p)<=300));
-    let body='<use href="#lines-'+area+'"/>'+(area==='region'?rings(v):'');
+    let body='<use href="#lines-'+area+'"/>'+(v===region||v===wide?rings(v):'');
     body+=selected.map(p=>marker(p,v)).join('')+cities(v,selected);
     return '<div><small>'+where+'</small>'+frame(title+' · '+where,body,area)+'</div>';
   };
   return '<div class="graph" id="'+id+'"><div class="graphhead"><h2>'+title+'</h2><small>'+when+'</small></div>'+
-    '<div class="legend mapKeys">'+legend+'</div><div class="pairMaps">'+panel('region',region,'Region')+
+    '<div class="legend mapKeys">'+legend+'</div><div class="pairMaps">'+(radius>600?panel('wide',wide,'Within 1,000 km of Beijing'):panel('region',region,'Region'))+
     (zoom==='city'?panel('city',city,'Beijing municipality'):panel('near',near,'Within 300 km of Beijing'))+'</div></div>';
 }
 
@@ -144,6 +146,13 @@ function mosaic(cells,occupied,scale){
   return {field:'<g clip-path="url(#windCircle)"><g clip-path="url(#windLand)">'+paths+'</g></g>',
     numbers:'<g class="cellValues" style="--label-size:'+14*scale+'px">'+numbers+'</g>'};
 }
+function profileTip(s,h,id){
+  const profile=s.profiles?.cities?.[id];
+  if(!profile)return '';
+  const i=h-s.profiles.start,low=profile.temp2?.[i],high=profile.temp120?.[i];
+  if(!finite(low)||!finite(high))return '';
+  return ' · ΔT (120 m − 2 m) '+(high>low?'+':'')+fmt(high-low)+' °C';
+}
 function arrow(p,level,paired,scale,occupied){
   const angle=(p.bearing??0)*Math.PI/180;
   const side=paired?(level==='w10'?-4.4:4.4):0;
@@ -154,7 +163,7 @@ function arrow(p,level,paired,scale,occupied){
   const dx=variable?0:-Math.sin(angle)*length*scale,dy=variable?0:Math.cos(angle)*length*scale;
   occupied.push([x+dx/2,y+dy/2,Math.abs(dx)/2+4*scale,Math.abs(dy)/2+4*scale]);
   const tip=p.name+' · '+levels[level].label+' · '+fmt(p.wind,2)+' m/s'+(variable?(p.wind<.3?' · Calm':' · Variable'):' from '+p.bearing+'°')+
-    (finite(p.height)?' · Mixing height '+fmt(p.height,0)+' m':'');
+    (finite(p.height)?' · Mixing height '+fmt(p.height,0)+' m':'')+p.profile;
   return '<g data-tip="'+esc(tip)+'" data-level="'+level+'" class="windArrow" transform="translate('+x+' '+y+') scale('+scale+') rotate('+(p.bearing??0)+')" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><g stroke="white" stroke-width="4.6" opacity=".8">'+glyph+'</g>'+glyph+'</g>';
 }
 
@@ -196,6 +205,7 @@ function drawWind(){
     const caption='Beijing US AQI '+(bj?.aqi??'—')+' · Mixing height '+(finite(height)?fmt(height,0)+' m':'—');
     const occupied=[],arrows=checked.flatMap(level=>windsAt(s,h,level,S.windHistory).filter(region.inside).map(p=>{
       p.height=mixingHeight(s,h,p.id);
+      p.profile=profileTip(s,h,p.id);
       return arrow(p,level,checked.length>1,scale,occupied);
     })).join('');
     const {field,numbers}=mosaic(cells,occupied,scale);
@@ -271,11 +281,15 @@ function coverage(s){
   }
   html+=pair('stationMap','Air quality',swatch(blue,'Beijing stations')+swatch(orange,'Other stations')+swatch(green,'City averages',true),
     monitors,t+' · '+monitors.length+' mapped'+(unlocated?' · '+unlocated+' without coordinates':''));
-  const airports=Object.entries(s.ground[s.h]||{}).map(([id,p])=>({...p,ink:blue,r:6,tip:id+' · '+fmt(p.wind)+' m/s · '+fmt(p.temp)+' °C'}));
+  const airports=Object.entries(s.ground[s.h]||{}).map(([id,p])=>({...p,ink:blue,r:6,
+    tip:id+' · '+fmt(p.wind)+' m/s · '+fmt(p.temp)+' °C'+
+      (finite(p.visibilityKm)?' · Visibility '+(p.visibilityLowerBound?'> ':'')+fmt(p.visibilityKm)+' km':'')+
+      (p.weather?' · '+p.weather:'')}));
   html+=pair('weatherMap','Weather observations',swatch(blue,'Reporting airports'),airports,current+' · '+airports.length+' reports');
   const grid=Object.entries(s.grid).map(([id,g])=>{
     const p=place(id),wind=finite(g.w100?.[0]),pm=finite(g.pm?.[0]);
-    return {...p,r:4.7,ink:wind&&pm?green:wind?blue:pm?orange:grey,tip:p.name+' · '+fmt(g.w100?.[0])+' m/s · '+fmt(g.pm?.[0])+' µg/m³'};
+    return {...p,r:4.7,ink:wind&&pm?green:wind?blue:pm?orange:grey,
+      tip:p.name+' · '+fmt(g.w100?.[0])+' m/s · '+fmt(g.pm?.[0])+' µg/m³'+profileTip(s,s.h,id)};
   });
   html+=pair('modelMap','Forecast grid',swatch(green,'Weather and CAMS')+swatch(blue,'Weather only')+swatch(orange,'CAMS only'),grid,current+' · '+grid.length+' locations');
   const traffic=Object.entries(s.traffic).map(([id,p])=>{
@@ -283,24 +297,39 @@ function coverage(s){
     return {...q,r:7,ink:ranges(p.index,[1.5,2],[green,orange,'#b52e42']),tip:q.name+' · '+fmt(p.index,2)+' · '+fmt(p.speed)+' km/h'};
   });
   html+=pair('trafficMap','Traffic congestion',swatch(green,'≤ 1.5')+swatch(orange,'1.5–2')+swatch('#b52e42','> 2'),traffic,current+' · '+traffic.length+' cities','near');
-  const dots=s.fires.map(p=>({...p,r:2.9,ink:p.period==='D'?orange:p.period==='N'?blue:grey,tip:p.sat+' · '+stamp(p.ms/hour)+' · '+fmt(p.power)+' MW'}));
-  const detections=[['D',orange,'Day'],['N',blue,'Night'],[undefined,grey,'Unclassified']].map(([k,col,name])=>{
+  const dots=s.fires.map(p=>({...p,r:p.instrument==='MODIS'?4:2.9,square:p.instrument==='MODIS',
+    ink:p.period==='D'?orange:p.period==='N'?blue:grey,
+    tip:p.sat+' '+(p.instrument||'VIIRS')+' · '+stamp(p.ms/hour)+' · '+fmt(p.power)+' MW'+
+      (finite(p.brightness)?' · '+fmt(p.brightness)+' °C':'')}));
+  let detections=[['D',orange,'Day'],['N',blue,'Night'],[undefined,grey,'Unclassified']].map(([k,col,name])=>{
     const n=dots.filter(p=>p.period===k).length;return n?swatch(col,name+' · '+n):'';
   }).join('');
+  const modis=dots.filter(p=>p.square).length;
+  if(modis)detections+=swatch(ink,'VIIRS · '+(dots.length-modis))+swatch(ink,'MODIS · '+modis,true);
   const feeds=Object.entries(s.status).filter(([name])=>name.startsWith('FIRMS ·'));
+  const partial=feeds.some(([,v])=>!v.ok)?' · Partial coverage':'';
   if(feeds.length&&feeds.every(([,v])=>!v.ok)){
     html+='<div class="graph" id="hotspotsMap"><div class="graphhead"><h2>Satellite heat</h2></div><p class="note">No satellite feed was available for the '+stamp(s.at/hour)+' run.</p></div>';
-  }else html+=pair('hotspotsMap','Satellite heat',detections,dots,'24 hours to '+stamp(s.at/hour));
+  }else html+=pair('hotspotsMap','Satellite heat',detections,dots,'24 hours to '+stamp(s.at/hour)+partial+(dots.length?'':' · No detections'),'city',s.fireRadiusKm);
   const history=s.heat;
   if(history){
     const stations=monitors.filter(p=>!p.square).map(p=>({...p,r:3,ink:distance(p)>300?green:orange}));
-    const sites=history.sites.map(p=>({...p,r:4.6,ink,tip:p.lat+'° N, '+p.lon+'° E · '+p.days+' days · '+p.nights+' nights',square:true}));
-    html+=pair('factoryMap','Recurring heat sources',swatch(ink,'Possible factories',true)+swatch(orange,'Stations within 300 km')+swatch(green,'More distant stations'),
-      [...stations,...sites],sites.length+' sources · 7 days to '+stamp(history.h),'near');
-    const temps=sites.map(p=>({...p,ink:ranges(p.temp,[30,35,40,50,60],heat),r:6,tip:p.tip+(finite(p.temp)?' · '+fmt(p.temp)+' °C':' · No reading')}));
-    const seen=temps.filter(p=>finite(p.temp)).length;
-    html+=pair('factoryHeatMap','Nighttime brightness temperature, °C',scale(heat,['≤ 30','30–35','35–40','40–50','50–60','> 60'])+swatch(grey,'Unseen',true),
-      temps,day(history.night)+' · '+seen+' of '+sites.length+' sources detected','near');
+    const site=(p,r,ink,desc)=>({...p,r,ink,square:true,
+      tip:desc+' · '+p.lat+'° N, '+p.lon+'° E · '+p.days+' days · '+p.nights+(p.nights===1?' night':' nights')});
+    const sites=history.sites.map(p=>site(p,4.6,ink,'Persistent'));
+    const repeat=(history.repeated||[]).map(p=>site(p,3.2,blue,'Other repeat'));
+    const incomplete=history.missing?.length?' · Partial coverage':'';
+    html+=pair('factoryMap','Recurring heat sources',swatch(ink,'Persistent · '+sites.length,true)+
+      (repeat.length?swatch(blue,'Other repeat detections · '+repeat.length,true):'')+
+      swatch(orange,'Stations within 300 km')+swatch(green,'More distant stations'),
+      [...stations,...repeat,...sites],'7 days to '+stamp(history.h)+incomplete,'near',history.radiusKm);
+    const observed=repeat.filter(p=>finite(p.temp)).map(p=>({...p,square:false}));
+    const temps=[...observed,...sites].map(p=>({...p,ink:ranges(p.temp,[30,35,40,50,60],heat),r:p.square?5.5:3.8,
+      tip:p.tip+(finite(p.temp)?' · '+fmt(p.temp)+' °C':' · No reading')}));
+    const seen=sites.filter(p=>finite(p.temp)).length;
+    html+=pair('factoryHeatMap','Nighttime VIIRS brightness temperature, °C',scale(heat,['≤ 30','30–35','35–40','40–50','50–60','> 60'])+swatch(grey,'Unseen',true),
+      temps,day(history.night)+' · '+seen+' of '+sites.length+' persistent cells'+
+        (observed.length?' · '+observed.length+' other repeat cells':'')+incomplete,'near',history.radiusKm);
   }else html+='<p class="note">This issue has no seven-day satellite record.</p>';
   $('coverageMaps').innerHTML=html;
 }

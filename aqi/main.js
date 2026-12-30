@@ -2,9 +2,9 @@ import {$,state as S,fmt,stamp,day,clock,esc,hour,get,options} from './shared.js
 import {HIDDEN,SECOND,readout,us} from './core/model.mjs';
 import {PLACES} from './core/places.mjs';
 import {latest,readIssue} from './data.js?v=12';
-import {setupCharts,renderChart,lineOptions} from './charts.js?v=22';
-import {issueCharts} from './timelines.js?v=22';
-import {renderAtlas} from './maps.js?v=20';
+import {setupCharts,renderChart,lineOptions} from './charts.js?v=23';
+import {issueCharts} from './timelines.js?v=23';
+import {renderAtlas} from './maps.js?v=23';
 let rawURL,displayHour,refreshing=false;
 S.places=PLACES;
 function notify(msg){$('notice').hidden=!msg;$('notice').textContent=msg}
@@ -62,7 +62,12 @@ function sources(){
    $('iqairFile').textContent='IQAir forecast saved '+stamp(late/hour);
  }
  $('sourceNote').textContent=stamp(r.at/hour)+' · '+r.count+' locations with PM₂.₅ · '+Object.keys(r.grid).length+' forecast grid locations'+
+   (r.profiles?' · '+Object.keys(r.profiles.cities).length+' weather profiles':'')+
    (r.status.IQAir?.ok?' · '+r.status.IQAir.count+' IQAir forecasts from the '+stamp(r.status.IQAir.last)+' update':'');
+ const counts=Object.entries(r.heat?.counts||{}).sort(([a],[b])=>a.localeCompare(b));
+ $('satelliteCounts').hidden=!counts.length;
+ $('satelliteCounts').textContent=counts.length?'Heat detections in the 7 days to '+stamp(r.heat.h)+' · '+
+   counts.map(([sat,n])=>sat+' '+n.toLocaleString('en-US')).join(' · '):'';
  const missing=Object.entries(r.status).filter(([name,v])=>!v.ok&&!(name==='IQAir'&&late));
  $('missingFeeds').hidden=!missing.length;
  $('missingFeeds').textContent=missing.map(([name,v])=>name+' ('+v.reason+')').join(' · ');
@@ -104,7 +109,7 @@ async function refresh(){
    if(needsIssue)$('saved').disabled=true;
    // Ancillary assets should never prevent the forecast chart from rendering.
    const [outlines,issue]=await Promise.all([
-     S.outlines||get('./outlines.json').catch(()=>null),
+     S.outlines||get('./outlines.json?v=23').catch(()=>null),
      needsIssue?(recovered||readIssue(S.new.h).catch(()=>null)):S.fresh
    ]);
    if(needsIssue){

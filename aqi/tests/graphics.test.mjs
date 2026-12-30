@@ -24,7 +24,7 @@ test('VIIRS day/night and brightness, excluding future or out-of-area pixels',()
  fires('latitude,longitude,frp,bright_ti4,acq_time,acq_date,confidence,daynight\n'+
    '39,116,8.2,325.65,1842,2026-12-29,nominal,N\n'+
    '39,116,2,310,0610,2026-12-30,nominal,D\n'+
-   '48,120,21,327,2111,2026-12-29,nominal,N',s,'J1');
+   '50,120,21,327,2111,2026-12-29,nominal,N',s,'J1');
  assert.equal(s.fires.length,1);assert.equal(s.fires[0].period,'N');
  assert.equal(s.fires[0].brightness,52.5);
  assert.equal(passTime(h),h-4);assert.equal(passTime(h-5),h-17);
