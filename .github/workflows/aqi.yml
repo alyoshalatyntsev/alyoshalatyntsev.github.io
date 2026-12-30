@@ -5,8 +5,11 @@ on:
     # An already saved hour is reused without contacting the data sources.
     - cron: '31,49 * * * *'
   workflow_dispatch:
+  repository_dispatch:
+    types: [beijing-aqi-tick]
 
 permissions:
+  actions: read
   contents: write
 concurrency:
   group: beijing-aqi
@@ -14,10 +17,25 @@ concurrency:
 
 jobs:
   collect:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && github.repository == 'alyoshalatyntsev/alyoshalatyntsev.github.io'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
+      - name: Restart the timer only if it has stopped
+        if: github.event_name == 'schedule'
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          clock="$repo/actions/workflows/aqi-clock.yml"
+          if [[ $(gh api "$clock" --jq .state) != active ]]; then exit 0; fi
+          count=$(gh api "$clock/runs?per_page=10" --jq '[.workflow_runs[] | select(.status != "completed")] | length')
+          if [[ "$count" == 0 ]]; then
+            gh api --method POST "$repo/dispatches" -f event_type=beijing-aqi-start
+          fi
       - name: Check out collector
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:

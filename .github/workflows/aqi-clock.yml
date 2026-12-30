@@ -1,0 +1,45 @@
+name: Beijing AQI timer
+on:
+  workflow_dispatch:
+  repository_dispatch:
+    types: [beijing-aqi-start, beijing-aqi-tick]
+
+# Only one countdown at a time. A tick also starts the independent collector.
+# The wait happens on GitHub before runner allocation, with no sleeping runner.
+concurrency:
+  group: beijing-aqi-timer
+  cancel-in-progress: false
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  tick:
+    if: github.repository == 'alyoshalatyntsev/alyoshalatyntsev.github.io' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    environment:
+      name: aqi-interval
+      deployment: false
+    timeout-minutes: 2
+    steps:
+      - name: Verify the wait and request one AQI check
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          # Fail closed if the 24-minute environment rule is ever missing.
+          started=$(gh api "$repo/actions/runs/$GITHUB_RUN_ID" --jq .created_at)
+          elapsed=$(( $(date +%s) - $(date -d "$started" +%s) ))
+          if (( elapsed < 1200 )); then
+            echo "::error::AQI timer released after only ${elapsed}s. No tick sent."
+            exit 1
+          fi
+          if [[ $(gh api "$repo/actions/workflows/aqi.yml" --jq .state) != active ]]; then
+            echo "Collector disabled. Stopping the timer."
+            exit 0
+          fi
+          echo "Sending a single check after ${elapsed}s."
+          gh api --method POST "$repo/dispatches" -f event_type=beijing-aqi-tick
