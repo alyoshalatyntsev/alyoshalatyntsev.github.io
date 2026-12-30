@@ -6,7 +6,6 @@ const pad=n=>String(n).padStart(2,'0');
 export const clock=h=>pad(date(h).getUTCHours())+':'+pad(date(h).getUTCMinutes());
 export const day=h=>date(h).getUTCDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][date(h).getUTCMonth()];
 export const stamp=h=>finite(h)?day(h)+' '+clock(h):'—';
-export const iso=h=>date(h).toISOString().slice(0,16)+'+08:00';
 export const fmt=(v,n=1)=>finite(v)?String(+v.toFixed(n)):'—';
 export const esc=x=>String(x??'').replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]));
 export async function get(url){
@@ -22,10 +21,6 @@ export const names=k=>spec[k]?.[0]??k;
 export const color=k=>spec[k]?.[1]??'#6a667e';
 export const key=(k,label=names(k),ink=color(k),dash=false)=>'<span class="key"><i style="color:'+ink+'" class="'+(dash?'dash':'')+'"></i>'+esc(label)+'</span>';
 export function tabs(id,v){for(const b of $(id).querySelectorAll('button')){b.classList.toggle('on',b.dataset.v===String(v));b.setAttribute('aria-pressed',String(b.classList.contains('on')))}}
-export function csv(name,rows){
- const text=rows.map(r=>r.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(',')).join('\r\n');
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+text],{type:'text/csv;charset=utf-8'}));a.download=name+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
-}
 export const options=list=>list.map(([k,label])=>'<option value="'+esc(k)+'">'+esc(label)+'</option>').join('');
 export const pair=(a,b)=>'<div class="kv"><span>'+esc(a)+'</span><b>'+esc(b)+'</b></div>';
 export const path=(p,X,Y)=>p.map(([x,y],i)=>((i&&x-p[i-1][0]<=1.001)?'L':'M')+X(x).toFixed(1)+' '+Y(y).toFixed(1)).join('');

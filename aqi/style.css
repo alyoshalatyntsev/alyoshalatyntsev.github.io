@@ -116,7 +116,7 @@ pre{padding:14px;background:var(--light);overflow:auto;font-size:.86rem}
  .wrap{width:calc(100% - 28px)}
  section{padding:12px 0 6px}
  #forecast>.tools:first-child{display:grid;grid-template-columns:1fr auto;justify-items:start}
- #chartCsv{grid-column:2;grid-row:1;justify-self:end}
+ #panel{grid-column:1/-1}
  #edit{grid-column:2;grid-row:2;justify-self:end}
  #customWrap{grid-column:1/-1}
  #reset{display:none}
@@ -132,7 +132,7 @@ pre{padding:14px;background:var(--light);overflow:auto;font-size:.86rem}
  .stamp{font-size:.82rem;gap:2px}
 }
 @media(max-width:380px){
- #edit svg,#chartCsv svg{display:none}
+ #edit svg{display:none}
  .tabs button{padding-inline:5px}
  .timeline #cursor{min-width:65px}
 }

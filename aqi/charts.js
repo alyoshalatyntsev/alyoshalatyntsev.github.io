@@ -1,9 +1,9 @@
-import {$,state as S,day,clock,stamp,iso,finite,fmt,tabs,esc,spec,key,color,names,path,csv,clamp,ticks,hour} from './shared.js';
+import {$,state as S,day,clock,stamp,finite,fmt,tabs,esc,key,color,names,path,clamp,ticks,hour} from './shared.js';
 import {us} from './core/model.mjs';
 const types={us:['net','transport','flat','cams','astra2','iqair','astra','fable','oldwind'],cn:['tianqi','caiyun'],wind:['w10','w100']};
 const titles={us:'US AQI from PM₂.₅',cn:'China AQI',wind:'Wind speed, m/s'};
 const overlays=['#994862','#437576','#7259a1','#80662a','#5a809e'];
-let timer,display=[];
+let timer;
 const span=()=>S.horizon==='custom'?clamp(parseInt($('custom').value)||12,1,24):+S.horizon;
 const base=()=>S.data==='live'?S.live:S.replay;
 function build(p){
@@ -126,7 +126,7 @@ export function renderChart(){
  S.end=Math.max(...ts);S.start=Math.min(...ts);
  S.cursor=clamp(S.cursor??S.end,S.start,S.end);
  Object.assign($('cursor'),{min:S.start,max:S.end,value:S.cursor});$('clock').textContent=stamp(S.cursor);
- updatePins();display=[];
+ updatePins();const display=[];
  const panels=S.panel==='both'?['us','cn']:[S.panel];
  if(S.data==='live')panels.push('wind');
  $('charts').innerHTML=panels.map(p=>{
@@ -187,6 +187,5 @@ export function setupCharts(){
    if(e.target.checked)set.add(site||name);else set.delete(site||name);change();
  };
  $('reset').onclick=()=>{stop();if(S.new?.latest)S.data='live';S.cursor=null;S.panel='both';S.horizon='24';S.selected=new Set(['net','transport','iqair','astra2','caiyun','tianqi','w10','w100']);S.stations.clear();$('duration').value=S.duration=72;$('stride').value=S.stride=1;change()};
- $('chartCsv').onclick=()=>csv('Beijing-forecasts',[['panel','series','issue_BJT','target_BJT','value','kind'],...display.flatMap(([p,lines])=>lines.flatMap(l=>l.pts.map(([t,v])=>[p,l.label,l.obs?'':iso(l.at/hour),iso(t),v,l.obs?(l.k==='analysis'?'analysis':'observed'):S.data==='replay'&&['net','transport','flat'].includes(l.k)?'replay':'forecast'])))]);
 }
 

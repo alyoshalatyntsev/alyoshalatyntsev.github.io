@@ -4,8 +4,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Beijing air quality</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="./style.css?v=6">
-<script type="module" src="./main.js?v=6"></script>
+<link rel="stylesheet" href="./style.css?v=7">
+<script type="module" src="./main.js?v=7"></script>
 </head>
 <body>
 <main class="wrap">
@@ -18,7 +18,6 @@
 <div class="grow"></div>
 <button class="subtle" id="reset">Reset</button>
 <button id="edit"><svg viewBox="0 0 24 24"><path d="M3 6h6m4 0h8M3 18h10m4 0h4M9 3v6m8 6v6M3 12h2m4 0h12M5 9v6"/></svg> Edit lines</button>
-<button id="chartCsv" title="Download chart data as CSV"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>CSV</button>
 </div>
 <div id="guide" hidden></div>
 <div id="charts"></div>
@@ -34,7 +33,7 @@
 </section>
 <section id="accuracy" aria-label="Forecast error by lead time" hidden>
 <div class="tools"><div class="tabs" id="scoreMode"><button data-v="archive">Archive test</button><button data-v="live">Live forecasts</button></div><label>Measure <select id="metric"><option value="mae">Mean absolute error</option><option value="bias">Mean signed error</option><option value="rmse">Root mean square error</option></select></label>
-<div class="grow"></div><button id="errorsCsv">Download matched errors</button></div>
+</div>
 <p id="scoreCaption"></p><div id="scoreLegend" class="legend"></div><div id="scorePlot"></div>
 <div class="graph">
 <div class="graphhead"><h2>Hourly forecast error</h2><small>1 = reference error</small></div>
@@ -54,7 +53,6 @@
 <div class="tools selectors"><label>Layer <select id="layer"><option value="obs">Measurements</option><option value="grid">Forecast grid</option><option value="ground">Airport weather</option><option value="traffic">Road traffic</option><option value="fires">Satellite heat</option></select></label><select aria-label="Variable" id="variable"></select>
 <label id="areaLabel">Area <select id="area"><option value="all">Northern China</option><option value="close">Within 200 km</option><option value="bj">Beijing area</option></select></label>
 <label id="mapHourLabel">Time <select id="mapHour"></select></label>
-<div class="grow"></div><button id="pointsCsv">Download CSV</button>
 </div>
 <p id="networkNote" class="note"></p>
 <div class="mapbox"><div id="map"></div><aside>

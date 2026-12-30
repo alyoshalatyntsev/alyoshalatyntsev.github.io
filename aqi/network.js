@@ -1,4 +1,4 @@
-import {$,state as S,finite,fmt,stamp,esc,hour,options,csv,clamp,iso} from './shared.js';
+import {$,state as S,finite,fmt,stamp,esc,hour,options,clamp} from './shared.js';
 const labels={pm:'PM₂.₅',pm10:'PM₁₀',cn:'China AQI',no2:'NO₂',o3:'O₃',co:'CO',so2:'SO₂',dust:'Dust',uv:'UV index',aod:'Aerosol depth',w100:'100 m wind',dir:'100 m bearing',w10:'10 m wind',dir10:'10 m bearing',w850:'850 hPa wind',d850:'850 hPa bearing',rh:'Humidity',temp:'Temperature',rain:'Precipitation',press:'Pressure',pbl:'Mixing height',vis:'Visibility',sun:'Solar radiation',cloud:'Cloud cover',wind:'Surface wind',bearing:'Bearing',pressure:'Pressure',dew:'Dew point',index:'Congestion index',speed:'Road speed',brightness:'Brightness temperature',period:'Pass',power:'Radiative power',confidence:'Confidence'};
 const units={pm:'µg/m³',pm10:'µg/m³',no2:'µg/m³',o3:'µg/m³',co:'mg/m³',so2:'µg/m³',dust:'µg/m³',w100:'m/s',dir:'°',w10:'m/s',dir10:'°',w850:'m/s',d850:'°',rh:'%',temp:'°C',rain:'mm',press:'hPa',pbl:'m',vis:'m',sun:'W/m²',cloud:'%',wind:'m/s',bearing:'°',pressure:'hPa',dew:'°C',speed:'km/h',power:'MW',brightness:'°C'};
 const sets={obs:['pm','pm10','cn','no2','o3','so2','co'],grid:['w100','dir','pm','pm10','no2','o3','co','so2','dust','aod','uv','w10','dir10','w850','d850','rh','temp','rain','press','pbl','vis','sun','cloud'],ground:['wind','bearing','temp','pressure','dew'],traffic:['index','speed'],fires:['power','brightness','period','confidence']};
@@ -25,8 +25,6 @@ function read(){
  rows=all.filter(r=>(km(r)??0)<=max);
  if(!rows.some(r=>r.id===chosen))chosen=rows.find(r=>r.id==='c0')?.id??rows[0]?.id;
 }
-function columns(){return ['name','id','time','lat','lon',...set]}
-const title=k=>({name:'Location',id:'Code',time:'Beijing time',lat:'Latitude',lon:'Longitude'}[k]||full(k));
 const locationLabel=r=>r.name+' · '+r.id;
 function locations(){
  const choices=rows.map(locationLabel).sort((a,b)=>a.localeCompare(b));
@@ -118,6 +116,5 @@ export function initMap(){
    const point=e.target.closest('[data-id]');
    if(point){$('query').value='';choose(point.dataset.id)}
  };
- $('pointsCsv').onclick=()=>csv('Beijing-'+kind,[columns().map(title),...rows.map(r=>columns().map(k=>k==='time'?iso(r.time/hour):r[k]))]);
 }
 

@@ -1,6 +1,6 @@
-import {$,state as S,finite,fmt,iso,key,names,color,csv,tabs,ticks,path,hour} from './shared.js';
+import {$,state as S,finite,fmt,key,names,color,tabs,ticks,path} from './shared.js';
 import {performanceCharts} from './timelines.js';
-let pairs=[],models=[];
+let models=[];
 function plot(scores,metric){
  const el=$('scorePlot'),w=Math.max(270,el.clientWidth),h=w>620?280:216,l=40,b=h-30,r=w-18;
  const values=scores.flatMap(s=>models.map(m=>s[m])).filter(finite);
@@ -22,14 +22,13 @@ export function renderScores(){
  tabs('scoreMode',S.score);
  const live=S.score==='live',B=live?S.new:S.replay,metric=$('metric').value;
  models=live?['net','flat','cams']:S.results.models;
- const scores=[];pairs=[];
+ const scores=[];
  for(let lead=1;lead<=24;lead++){
    const rows=[];
    for(const [k,r] of Object.entries(B.runs)){
      const h=Number(k),actual=B.city[h+lead]?.us;
      if(!finite(actual)||!models.every(m=>finite(r.fc[m]?.[lead])))continue;
      rows.push(models.map(m=>r.fc[m][lead]-actual));
-     pairs.push([iso(r.at/hour),iso(h+lead),lead,actual,...models.map(m=>r.fc[m][lead])]);
    }
    const item={lead,n:rows.length};
    for(const [j,m] of models.entries()){
@@ -38,17 +37,16 @@ export function renderScores(){
    }
    scores.push(item);
  }
- $('scoreCaption').textContent=(live?'Last 45 days':'5 November to 5 December 2026 · '+S.results.issues+' issue hours')+' · '+pairs.length.toLocaleString('en')+' matched forecast'+(pairs.length===1?'':'s')+'. '+(metric==='bias'?'Positive means the model forecast too high.':'Lower is better.')+' Errors are in US AQI points.';
+ const matched=scores.reduce((total,row)=>total+row.n,0);
+ $('scoreCaption').textContent=(live?'Last 45 days':'5 November to 5 December 2026 · '+S.results.issues+' issue hours')+' · '+matched.toLocaleString('en')+' matched forecast'+(matched===1?'':'s')+'. '+(metric==='bias'?'Positive means the model forecast too high.':'Lower is better.')+' Errors are in US AQI points.';
  $('scoreLegend').innerHTML=models.map(k=>key(k)).join('');
  plot(scores,metric);
  performanceCharts(B,models);
  $('testNote').textContent=(live?'Only new forecasts saved before their targets are counted. ':'North 1.0 is a retrospective replay. The weights were fixed before this comparison. Earlier project reports had already described some of these dates. ')+
  'At each lead time, all models are compared on the same forecast and observation hours. The target is Beijing’s reported hourly PM₂.₅ mapped to US AQI. IQAir may use different monitors and averaging. Leads count from the start of the issue hour, as on the original site. Missing observations are excluded. Overlapping forecasts are correlated.';
- $('errorsCsv').disabled=!pairs.length;
 }
 export function initScores(){
  $('scoreMode').onclick=e=>{if(e.target.dataset.v){S.score=e.target.dataset.v;renderScores()}};
  $('metric').onchange=renderScores;
- $('errorsCsv').onclick=()=>csv('Beijing-matched-'+S.score,[['issue_BJT','target_BJT','lead_hours','observed_us',...models.map(names)],...pairs]);
 }
 
