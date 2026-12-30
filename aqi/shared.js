@@ -11,19 +11,11 @@ export const esc=x=>String(x??'').replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;',
 export async function get(url){
   const res=await fetch(url,{cache:'no-store'});if(!res.ok)throw Error('Request returned '+res.status+' for '+url);return res.json()
 }
-// The collector's forecast keys. A replay can contain additional, retired models.
+// Maintained models only. Feed outages and extra models in the archive do not change this list.
 export const forecastTypes={
  us:['net','transport','flat','cams','iqair'],cn:['tianqi','caiyun'],wind:['w10','w100']
 };
-const modelIds=Object.values(forecastTypes).flat();
-export const defaultLines=()=>new Set(modelIds.filter(k=>k!=='flat'&&k!=='cams'));
-export function collectedModels(board){
-  if(!board?.latest)return new Set(modelIds);
-  // Use one forecast horizon of live issues so a single provider timeout
-  // doesn't remove a line. Archived runs and measurements don't count.
-  const recent=Array.from({length:24},(_,i)=>board.runs[board.latest-i]?.fc);
-  return new Set(modelIds.filter(k=>recent.some(fc=>fc?.[k]?.some((v,i)=>i>0&&finite(v)))));
-}
+export const defaultLines=()=>new Set(Object.values(forecastTypes).flat().filter(k=>k!=='flat'&&k!=='cams'));
 export const spec={
  actual:['Measured','#18252c'],net:['Astra 3','#007e70'],transport:['Upwind','#c26416'],flat:['No change','#687c91'],
  cams:['CAMS','#b44333'],iqair:['IQAir','#246fc1'],iqairObs:['IQAir measured','#246fc1'],

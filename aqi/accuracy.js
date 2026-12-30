@@ -1,5 +1,5 @@
-import {$,state as S,tabs} from './shared.js?v=16';
-import {performanceChart} from './timelines.js?v=16';
+import {$,state as S,tabs} from './shared.js?v=17';
+import {performanceChart} from './timelines.js?v=17';
 
 export function renderScores(){
   if($('accuracy').hidden)return;

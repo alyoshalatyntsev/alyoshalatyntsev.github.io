@@ -1,11 +1,11 @@
-import {$,state as S,fmt,stamp,day,clock,esc,hour,get,options,collectedModels} from './shared.js?v=16';
+import {$,state as S,fmt,stamp,day,clock,esc,hour,get,options} from './shared.js?v=17';
 import {HIDDEN,SECOND,readout,us} from './core/model.mjs';
 import {PLACES} from './core/places.mjs';
 import {latest,readIssue} from './data.js?v=12';
-import {setupCharts,renderChart,lineOptions} from './charts.js?v=16';
-import {initScores,renderScores} from './accuracy.js?v=16';
-import {issueCharts} from './timelines.js?v=16';
-import {renderAtlas} from './maps.js?v=16';
+import {setupCharts,renderChart,lineOptions} from './charts.js?v=17';
+import {initScores,renderScores} from './accuracy.js?v=17';
+import {issueCharts} from './timelines.js?v=17';
+import {renderAtlas} from './maps.js?v=17';
 let rawURL,displayHour;
 S.places=PLACES;
 function notify(msg){$('notice').hidden=!msg;$('notice').textContent=msg}
@@ -96,10 +96,7 @@ async function refresh(){
  const initial=!S.new, previous=S.snapshot, high=S.new?.h,oldBoard=S.new;
  try{
    const recovered=await load(initial);
-   if(initial||oldBoard!==S.new){
-     S.collected=collectedModels(S.new);
-     if(!$('lines').hidden)lineOptions();
-   }
+   if(oldBoard!==S.new&&!$('lines').hidden)lineOptions();
    $('loading').hidden=true;
    $('forecast').hidden=false;
    $('dataset').querySelector('[data-v="live"]').disabled=!S.new.latest;

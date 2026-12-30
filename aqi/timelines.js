@@ -1,7 +1,7 @@
-import {$,state as S,day,clock,stamp,finite,fmt,esc,key,color,names,path,clamp,ticks,focusLines,hour,forecastTypes} from './shared.js?v=16';
+import {$,state as S,day,clock,stamp,finite,fmt,esc,key,color,names,path,clamp,ticks,focusLines,hour,forecastTypes} from './shared.js?v=17';
 import {drivers,failedFeeds} from './core/graphics.mjs';
 import {penalties,weekly} from './core/errors.mjs?v=10';
-import {pointReadout} from './point-readout.js?v=16';
+import {pointReadout} from './point-readout.js?v=17';
 
 const hidden=new Set(['cams','transport','tianqi','caiyun'].map(id=>'performance-'+id));
 const values=row=>Object.entries(row).filter(([,v])=>finite(v)).map(([t,v])=>[+t,v]);
@@ -110,7 +110,7 @@ export function performanceChart(board,averaged){
     }).filter(s=>s.points.length);
     comparisons.set(board,lines);
   }
-  const series=comparisons.get(board).filter(s=>S.collected.has(s.id));
+  const series=comparisons.get(board);
   const lines=averaged?series.filter(s=>s.week.length).map(s=>({...s,points:s.week})):series;
   const last=endOf(lines),first=Math.min(...lines.map(s=>s.points[0][0]));
   const empty=averaged?'A seven-day average needs a full week with at least 126 matched hours.':'Waiting for the first matching observation.';
