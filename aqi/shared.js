@@ -1,0 +1,35 @@
+export const $=id=>document.getElementById(id);
+export const finite=Number.isFinite;
+export const hour=3600000;
+export const date=h=>new Date((h+8)*hour);
+const pad=n=>String(n).padStart(2,'0');
+export const clock=h=>pad(date(h).getUTCHours())+':'+pad(date(h).getUTCMinutes());
+export const day=h=>date(h).getUTCDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][date(h).getUTCMonth()];
+export const stamp=h=>finite(h)?day(h)+' '+clock(h):'—';
+export const iso=h=>date(h).toISOString().slice(0,16)+'+08:00';
+export const fmt=(v,n=1)=>finite(v)?String(+v.toFixed(n)):'—';
+export const esc=x=>String(x??'').replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]));
+export async function get(url){
+  const res=await fetch(url,{cache:'no-store'});if(!res.ok)throw Error('Request returned '+res.status+' for '+url);return res.json()
+}
+export const spec={
+ actual:['Measured','#18252c'],net:['North 1.0','#007e70'],transport:['Upwind','#c26416'],flat:['No change','#687c91'],
+ cams:['CAMS','#b44333'],astra2:['Astra 2','#7e8311'],iqair:['IQAir','#246fc1'],astra:['Astra','#8c562d'],fable:['Fable','#0a91b0'],oldwind:['Old wind model','#5b9c68'],
+ tianqi:['2345 Tianqi','#5944b2'],caiyun:['Caiyun','#a257a6'],w100:['100 m forecast','#2878c6'],w10:['10 m forecast','#d16326'],
+ analysis:['100 m analysis','#152836'],ground:['Airport wind','#6b777d']
+};
+export const names=k=>spec[k]?.[0]??k;
+export const color=k=>spec[k]?.[1]??'#6a667e';
+export const key=(k,label=names(k),ink=color(k),dash=false)=>'<span class="key"><i style="color:'+ink+'" class="'+(dash?'dash':'')+'"></i>'+esc(label)+'</span>';
+export function tabs(id,v){for(const b of $(id).querySelectorAll('button')){b.classList.toggle('on',b.dataset.v===String(v));b.setAttribute('aria-pressed',String(b.classList.contains('on')))}}
+export function csv(name,rows){
+ const text=rows.map(r=>r.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(',')).join('\r\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+text],{type:'text/csv;charset=utf-8'}));a.download=name+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+}
+export const options=list=>list.map(([k,label])=>'<option value="'+esc(k)+'">'+esc(label)+'</option>').join('');
+export const pair=(a,b)=>'<div class="kv"><span>'+esc(a)+'</span><b>'+esc(b)+'</b></div>';
+export const path=(p,X,Y)=>p.map(([x,y],i)=>((i&&x-p[i-1][0]<=1.001)?'L':'M')+X(x).toFixed(1)+' '+Y(y).toFixed(1)).join('');
+export const clamp=(n,lo,hi)=>Math.min(Math.max(n,lo),hi);
+export function ticks(max){const r=max/5,n=10**Math.floor(Math.log10(Math.max(.01,r)));return n*([1,1.5,2,2.5,3,4,5,6,8,10].find(d=>d*n>=r)??10)}
+export const state={data:'live',panel:'both',horizon:'24',stride:3,duration:72,selected:new Set(['net','transport','astra2','iqair','caiyun','tianqi','w100','w10']),stations:new Set(),pins:new Set(),score:'archive'};
+
