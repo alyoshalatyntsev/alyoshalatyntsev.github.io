@@ -6,8 +6,59 @@ const overlays=['#994862','#437576','#7259a1','#80662a','#5a809e'];
 let timer;
 const span=()=>S.horizon==='custom'?clamp(parseInt($('custom').value)||12,1,24):+S.horizon;
 const base=()=>S.data==='live'?S.live:S.replay;
+const lineName=k=>k==='net'?names(k)+' (main model)':k==='transport'?'Upwind (transport only)':names(k);
+const firstHour=()=>S.cursor-S.duration;
+function syncTimeline(){
+ const {runs,city}=base(),hours=Object.keys(runs).map(Number);
+ S.end=Math.max(...hours);
+ S.start=Math.min(S.end-1,...hours,...Object.keys(city).map(Number));
+ S.cursor=clamp(S.cursor??S.end,S.start+1,S.end);
+ S.duration=clamp(S.duration,1,S.cursor-S.start);
+ for(const [id,label,h] of [['from','startClock',firstHour()],['cursor','clock',S.cursor]]){
+   const input=$(id);
+   Object.assign(input,{min:S.start,max:S.end,value:h});
+   input.setAttribute('aria-valuetext',stamp(h));
+   $(label).textContent=stamp(h);
+ }
+ const pct=n=>100*n/(S.end-S.start)+'%';
+ $('selection').style.left=pct(firstHour()-S.start);
+ $('selection').style.right=pct(S.end-S.cursor);
+}
+function setCutoff(h){
+ const start=firstHour();
+ S.cursor=clamp(h,start+1,S.end);
+ S.duration=S.cursor-start;
+ redrawInterval();
+}
+function redrawInterval(){
+ // Keep the handle under the pointer when the legend gains or loses a row.
+ const rail=$('selection'),y=rail.getBoundingClientRect().top;
+ change();
+ if(y>0&&y<innerHeight){
+   const shift=rail.getBoundingClientRect().top-y;
+   if(Math.abs(shift)>1)window.scrollBy(0,shift);
+ }
+}
+function handle(id,move){
+ const input=$(id);
+ input.oninput=()=>{stop();move(+input.value)};
+ // On a phone the default drag threshold can span many hours. Track even
+ // short swipes relative to the starting hour, retaining native key controls.
+ input.ontouchstart=e=>{
+   if(e.touches.length!==1)return;
+   e.preventDefault();stop();
+   const x=e.touches[0].clientX,origin=+input.value;
+   const scale=(S.end-S.start)/input.parentElement.getBoundingClientRect().width;
+   input.ontouchmove=e=>{
+     if(e.touches.length!==1)return;
+     const h=origin+Math.round((e.touches[0].clientX-x)*scale);
+     if(h!==+input.value)move(h);
+   };
+ };
+ input.ontouchend=input.ontouchcancel=()=>{input.ontouchmove=null};
+}
 function build(p){
- const {city,runs,lines}=base(),a=S.cursor-S.duration,b=S.cursor+span(),all=[];
+ const {city,runs,lines}=base(),a=firstHour(),b=S.cursor+span(),all=[];
  function obs(k,fn,label=names(k),ink=color(k),dash=false){
    const pts=[];for(let t=a;t<=b;t++){let y=fn(t);if(finite(y))pts.push([t,y])}
    if(pts.length)all.push({id:k,k,label,ink,pts,obs:true,dash});
@@ -36,7 +87,7 @@ function build(p){
 }
 function plot(p,lines){
  const div=$('plot-'+p),width=Math.max(270,div.clientWidth),narrow=width<620;
- const a=S.cursor-S.duration,b=S.cursor+span(),top=28,H=p==='wind'?150:p==='cn'?202:250;
+ const a=firstHour(),b=S.cursor+span(),top=28,H=p==='wind'?150:p==='cn'?202:250;
  const left=narrow?32:42,right=width-(narrow?13:105),bottom=H-7;
  const X=t=>left+(right-left)*(t-a)/(b-a);
  const threshold={us:100,cn:50}[p];
@@ -50,7 +101,8 @@ function plot(p,lines){
  for(let v=0;v<=maxY+.0001;v+=step){
    svg+=rule(left,Y(v),right,Y(v),v?'#d9e0e5':'#82909a',v?'3 3':'')+text(left-7,Y(v)+4,fmt(v,2),'end');
  }
- const interval=[1,2,3,4,6,8,12,24,48,72].find(i=>(right-left)*i/(b-a)>=(narrow?60:76))||72;
+ const minStep=(narrow?60:76)*(b-a)/(right-left);
+ const interval=[1,2,3,4,6,8,12,24].find(i=>i>=minStep)??24*Math.ceil(minStep/24);
  for(let t=a;t<=b;t++){
    if((t+8)%interval!==0)continue;
    const isDay=(t+8)%24===0;
@@ -59,9 +111,10 @@ function plot(p,lines){
  if(threshold){
    svg+=rule(left,Y(threshold),right,Y(threshold),'#c94752','5 3')+text(left+4,Y(threshold)-5,(narrow?'':p==='us'?'US ':'China ')+'AQI '+threshold,'start','guide label','#bb374a');
  }
- svg+=rule(X(S.cursor),top-6,X(S.cursor),bottom,'#273949')+text(X(S.cursor),16,S.data==='live'&&S.cursor===S.end&&Date.now()/hour-S.cursor<2?'Now':'Cutoff','middle','label','#1a3446');
+ svg+=rule(X(S.cursor),top-6,X(S.cursor),bottom,'#273949')+text(Math.min(X(S.cursor),width-24),16,S.data==='live'&&S.cursor===S.end&&Date.now()/hour-S.cursor<2?'Now':'Cutoff','middle','label','#1a3446');
  const labels=[];
- const ordered=[...lines].sort((a,b)=>(a.obs?2:a.latest?1:0)-(b.obs?2:b.latest?1:0));
+ const order=l=>l.obs?3:l.latest?(l.k==='net'?2:1):0;
+ const ordered=[...lines].sort((a,b)=>order(a)-order(b));
  for(const l of ordered){
    const pin=S.pins.has(l.id),prominent=l.obs||pin||l.latest;
    const opacity=pin?1:highlight?(l.obs?.77:.13):l.obs?1:l.latest?.98:.56;
@@ -122,20 +175,18 @@ export function renderChart(){
  if($('forecast').hidden||!base())return;
  for(const [id,v] of [['panel',S.panel],['dataset',S.data],['horizon',S.horizon]])tabs(id,v);
  $('customWrap').hidden=S.horizon!=='custom';
- const B=base(),ts=Object.keys(B.runs).map(Number);
- S.end=Math.max(...ts);S.start=Math.min(...ts);
- S.cursor=clamp(S.cursor??S.end,S.start,S.end);
- Object.assign($('cursor'),{min:S.start,max:S.end,value:S.cursor});$('clock').textContent=stamp(S.cursor);
+ syncTimeline();
  updatePins();const display=[];
  const panels=S.panel==='both'?['us','cn']:[S.panel];
  if(S.data==='live')panels.push('wind');
  $('charts').innerHTML=panels.map(p=>{
    const lines=build(p);display.push([p,lines]);
    const seen=new Set(),legend=lines.filter(l=>!seen.has(l.k)&&seen.add(l.k)).map(l=>{
-     let label=l.label;
+     let label=l.obs?l.label:lineName(l.k);
+     if(l.legacy&&S.data==='live'&&S.cursor===S.end)label+=' (archive)';
      if(S.data==='live'&&S.cursor===S.end&&l.issue===S.cursor&&['net','tianqi'].includes(l.k)){
        const next=l.pts.find(([t])=>t>Date.now()/hour&&t>l.issue);
-       if(next)label+=' forecast · '+fmt(next[1],0)+' at '+clock(next[0]);
+       if(next)label+=' · '+fmt(next[1],0)+' at '+clock(next[0]);
      }
      return key(l.k,label,l.ink,l.dash);
    }).join('');
@@ -149,7 +200,7 @@ export function renderChart(){
 function change(){S.pins.clear();renderChart()}
 function stop(){clearInterval(timer);timer=null;$('play').textContent='▶';$('play').ariaLabel='Play through hours'}
 function lineOptions(){
- const check=k=>'<label><input type="checkbox" data-name="'+k+'" '+(S.selected.has(k)?'checked':'')+'>'+key(k)+'</label>';
+ const check=k=>'<label><input type="checkbox" data-name="'+k+'" '+(S.selected.has(k)?'checked':'')+'>'+key(k,lineName(k))+'</label>';
  $('lineOptions').innerHTML=['us','cn','wind'].map(k=>'<h3>'+titles[k]+'</h3>'+types[k].map(check).join('')).join('');
  const q=$('stationSearch').value.toLowerCase();
  $('stationOptions').innerHTML=S.data==='replay'?'Station overlays are available in Recent.':Object.entries(S.places).filter(([id,p])=>(id+' '+p[0]).toLowerCase().includes(q)&&S.points.has(id)).sort(([k],[j])=>Number(S.stations.has(j))-Number(S.stations.has(k))).map(([id,p])=>'<label><input type="checkbox" data-site="'+esc(id)+'" '+(S.stations.has(id)?'checked':'')+'>'+esc(p[0])+' <small>'+esc(id)+'</small></label>').join('');
@@ -171,14 +222,16 @@ export function setupCharts(){
    change();
  };
  $('custom').onchange=()=>{$('custom').value=span();change()};
- $('cursor').oninput=e=>{stop();S.cursor=+e.target.value;change()};
+ handle('from',h=>{S.duration=S.cursor-clamp(h,S.start,S.cursor-1);redrawInterval()});
+ handle('cursor',setCutoff);
  $('latest').onclick=()=>{stop();if(S.new?.latest)S.data='live';S.cursor=null;change()};
  $('play').onclick=()=>{
-   if(timer)return stop();if(S.cursor>=S.end)S.cursor=Math.max(S.start,S.end-72);
+   if(timer)return stop();
+   if(S.cursor>=S.end)setCutoff(firstHour()+1);
    $('play').textContent='Ⅱ';$('play').ariaLabel='Pause';
-   timer=setInterval(()=>{if($('forecast').hidden||S.cursor>=S.end)return stop();S.cursor++;change()},500);
+   timer=setInterval(()=>{if($('forecast').hidden||S.cursor>=S.end)return stop();setCutoff(S.cursor+1)},500);
  };
- for(const k of ['duration','stride'])$(k).onchange=e=>{S[k]=+e.target.value;change()};
+ $('stride').onchange=e=>{S.stride=+e.target.value;change()};
  $('edit').onclick=()=>{lineOptions();$('lines').showModal()};
  $('stationSearch').oninput=lineOptions;
  $('lines').onchange=e=>{
@@ -186,6 +239,6 @@ export function setupCharts(){
    if(!site&&!name)return;
    if(e.target.checked)set.add(site||name);else set.delete(site||name);change();
  };
- $('reset').onclick=()=>{stop();if(S.new?.latest)S.data='live';S.cursor=null;S.panel='both';S.horizon='24';S.selected=new Set(['net','transport','iqair','astra2','caiyun','tianqi','w10','w100']);S.stations.clear();$('duration').value=S.duration=72;$('stride').value=S.stride=1;change()};
+ $('reset').onclick=()=>{stop();if(S.new?.latest)S.data='live';S.cursor=null;S.panel='both';S.horizon='24';S.selected=new Set(['net','transport','iqair','astra2','caiyun','tianqi','w10','w100']);S.stations.clear();S.duration=72;$('stride').value=S.stride=1;change()};
 }
 

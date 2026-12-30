@@ -4,8 +4,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Beijing air quality</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="./style.css?v=7">
-<script type="module" src="./main.js?v=7"></script>
+<link rel="stylesheet" href="./style.css?v=8">
+<script type="module" src="./main.js?v=8"></script>
 </head>
 <body>
 <main class="wrap">
@@ -21,13 +21,19 @@
 </div>
 <div id="guide" hidden></div>
 <div id="charts"></div>
-<div class="timeline">
+<div class="timeline" role="group" aria-label="Forecast issue interval in Beijing time">
 <button id="play" class="icon" aria-label="Play through hours" title="Play through hours">▶</button>
-<div><label for="cursor">Through</label><div id="clock"></div></div><input id="cursor" type="range" step="1" aria-label="Through">
-<button id="latest">Latest</button><label>History <select id="duration"><option value="24">24 h</option><option value="48">48 h</option><option value="72" selected>3 days</option><option value="120">5 days</option><option value="168">7 days</option></select></label>
-<label>Every <select id="stride"><option value="1" selected>hour</option><option value="2">2 h</option><option value="3">3 h</option><option value="6">6 h</option><option value="12">12 h</option><option value="24">24 h</option></select></label>
+<span id="startClock"></span>
+<div class="dual">
+<div id="selection"></div>
+<input id="from" type="range" step="1" aria-label="Start of chart">
+<input id="cursor" type="range" step="1" aria-label="Include forecasts issued through">
+</div>
+<span id="clock"></span>
+<button id="latest">Latest</button>
 </div>
 <div class="tools history"><div class="tabs" id="dataset"><button data-v="live">Recent</button><button data-v="replay">Archive replay</button></div>
+<label>Every <select id="stride"><option value="1" selected>hour</option><option value="2">2 h</option><option value="3">3 h</option><option value="6">6 h</option><option value="12">12 h</option><option value="24">24 h</option></select></label>
 <div class="stamp"><span id="asof" title="Latest update in Beijing time"></span><button class="icon" id="reload" title="Check for new data" aria-label="Check for new data"><svg viewBox="0 0 24 24"><path d="M20 6v6h-6M20 12a8 8 0 1 0-2 5"/></svg></button></div></div>
 <div id="chartNote" class="note"></div>
 </section>
@@ -131,8 +137,9 @@
 <img src="./old/errors.png" alt="7 December · logging errors by source" width="1690" height="676" loading="lazy">
 </details>
 <section id="model" aria-label="Forecast model" hidden>
-<p class="prose"><strong>North 1.0</strong> starts with Beijing’s latest PM₂.₅ measurement. For each of the next 24 hours it traces the wind backwards to estimate where the air will come from. It gives more weight to monitors closer to that point.</p>
+<p class="prose"><strong>North 1.0</strong> is the main US AQI forecast. It starts with Beijing’s latest PM₂.₅ measurement. For each of the next 24 hours it traces the wind backwards to estimate where the air will come from. It gives more weight to monitors closer to that point.</p>
 <p class="prose">Two hidden layers of 16 and 9 ReLU units adjust the forecast for incoming pollution, regional conditions, recent trends and weather. All weights were chosen by hand, without training.</p>
+<p class="prose"><strong>Upwind</strong> is a comparison. It uses only the starting measurement and the estimated pollution carried in by the wind.</p>
 <div id="explain">
 <label>Lead time <input id="explainHour" type="range" min="1" max="24" value="7"><output id="lead" for="explainHour"></output></label>
 <p class="prose" id="prediction" aria-live="polite"></p>
