@@ -79,7 +79,7 @@ function build(p){
      const pts=v.slice(0,span()+1).map((y,i)=>[t+i,y]).filter(q=>finite(q[1]));
      if(pts.length<2)continue;
      if(pts[0][0]===t+1&&finite(city[t]?.[p])&&['astra2','astra','oldwind','fable'].includes(k))pts.unshift([t,city[t][p]]);
-     all.push({id:k+'-'+t,k,label:names(k),ink:color(k),pts,issue:t,at:r.at,latest:last===Infinity,legacy:r.mode==='archive'});
+     all.push({id:k+'-'+t,k,label:names(k),ink:color(k),pts,issue:t,at:k==='iqair'?r.iqairAt??r.at:r.at,latest:last===Infinity,legacy:r.mode==='archive'});
      last=t;
    }
  }
@@ -149,7 +149,7 @@ function plot(p,lines){
    found.sort((x,y)=>x.dist-y.dist);
    const closest=found[0]?.l;
    cur.innerHTML=rule(X(t),top,X(t),bottom,'#586b7d','2 3')+found.slice(0,4).map(({l,v})=>'<circle cx="'+X(t)+'" cy="'+Y(v)+'" r="4" fill="'+l.ink+'" stroke="white" stroke-width="1.5"/>').join('');
-   box.innerHTML='<b>'+stamp(t)+'</b>'+found.slice(0,5).map(({l,v})=>'<div><span style="color:'+l.ink+'">'+esc(l.label)+(l.obs?'':' · +'+(t-l.issue)+' h')+'</span><b>'+fmt(v)+'</b></div>').join('')+(closest&&!closest.obs?'<small>Issued '+stamp(closest.at/hour)+'</small>':found.length?'':'<small>No reading</small>');
+   box.innerHTML='<b>'+stamp(t)+'</b>'+found.slice(0,5).map(({l,v})=>'<div><span style="color:'+l.ink+'">'+esc(l.label)+(l.obs?'':' · +'+(t-l.issue)+' h')+'</span><b>'+fmt(v)+'</b></div>').join('')+(closest&&!closest.obs?'<small>Saved '+stamp(closest.at/hour)+'</small>':found.length?'':'<small>No reading</small>');
    box.hidden=false;box.style.top='12px';box.style.left=clamp(X(t)+(X(t)>width*.52?-box.offsetWidth-9:10),0,width-box.offsetWidth)+'px';
  }
  function hover(e){

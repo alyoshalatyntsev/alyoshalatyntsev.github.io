@@ -287,7 +287,10 @@ function coverage(s){
   const detections=[['D',orange,'Day'],['N',blue,'Night'],[undefined,grey,'Unclassified']].map(([k,col,name])=>{
     const n=dots.filter(p=>p.period===k).length;return n?swatch(col,name+' · '+n):'';
   }).join('');
-  html+=pair('hotspotsMap','Satellite heat',detections,dots,'24 hours to '+stamp(s.at/hour));
+  const feeds=Object.entries(s.status).filter(([name])=>name.startsWith('FIRMS ·'));
+  if(feeds.length&&feeds.every(([,v])=>!v.ok)){
+    html+='<div class="graph" id="hotspotsMap"><div class="graphhead"><h2>Satellite heat</h2></div><p class="note">No satellite feed was available for the '+stamp(s.at/hour)+' run.</p></div>';
+  }else html+=pair('hotspotsMap','Satellite heat',detections,dots,'24 hours to '+stamp(s.at/hour));
   const history=s.heat;
   if(history){
     const stations=monitors.filter(p=>!p.square).map(p=>({...p,r:3,ink:distance(p)>300?green:orange}));

@@ -40,6 +40,19 @@ export function iqair(html,h){
   return {values,sourceHour,observed};
 }
 
+// IQAir China serves the hourly table in the response. The global site
+// renders the equivalent table in a browser. Validate both identically.
+export async function readIQAir(h,pull=fetch,render=async()=>(await import('./iqair.mjs')).iqairPage()){
+  try{
+    const res=await pull('https://www.iqair.cn/cn-en/air-quality/china/beijing/beijing',{signal:AbortSignal.timeout(14000)});
+    if(!res.ok){await res.body?.cancel();throw Error('HTTP '+res.status)}
+    return {...iqair(await res.text(),h),site:'iqair.cn'};
+  }catch(first){
+    try{return {...iqair(await render(),h),site:'iqair.com'}}
+    catch(e){throw Error([first.cause?.code||first.message,e.message].join(' / ').slice(0,100))}
+  }
+}
+
 export function caiyun(data,h){
   const a=data?.forecastHourly?.aqi;
   if(!a?.brandInfo?.brands?.some(b=>b.brandId==='caiyun')||!Array.isArray(a.value))throw Error('Missing Caiyun data');
@@ -175,13 +188,13 @@ function traffic(raw,s,k){
   if(index==null&&speed==null)throw Error('Missing values');
   s.traffic[k]={index,speed,ms};return {count:1,last:epoch(ms)};
 }
-export async function collect(at=Date.now(),pull=fetch,previous=null,loadIQAir=async()=>(await import('./iqair.mjs')).iqairPage()){
+export async function collect(at=Date.now(),pull=fetch,previous=null,loadIQAir){
   const h=epoch(at);
   const s={h,at,version:VERSION,history:{},analysis:{},ground:{},grid:{},traffic:{},fires:[],status:{},fc:{}};
   const jobs=[async()=>{
     try{
-      const {values,sourceHour,observed}=iqair(await loadIQAir(),h);
-      s.iqair={h:sourceHour,us:observed};
+      const {values,sourceHour,observed,site}=await readIQAir(h,pull,loadIQAir);
+      s.iqair={h:sourceHour,us:observed,site};
       s.fc.iqair=values;
       s.status.IQAir={ok:true,count:values.slice(1).filter(finite).length,last:sourceHour};
     }catch(e){
@@ -192,12 +205,19 @@ export async function collect(at=Date.now(),pull=fetch,previous=null,loadIQAir=a
     jobs.push(async()=>{
       const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeout);
       try{
-        const res=await pull(url,{signal:controller.signal,headers:{accept:'*/*'}});
+        const request=()=>pull(url,{signal:controller.signal,headers:{accept:'*/*'}});
+        let res;
+        try{res=await request()}
+        catch(error){
+          if(!label.startsWith('FIRMS')||controller.signal.aborted)throw error;
+          await new Promise(resolve=>setTimeout(resolve,1500));
+          res=await request();
+        }
         if(!res.ok){await res.body?.cancel();throw Error('HTTP '+res.status)}
         const outcome=parse(await res[format]());
         s.status[label]={ok:true,...outcome};
       }catch(e){
-        const reason=controller.signal.aborted?'Timeout':String(e.message).slice(0,100);
+        const reason=controller.signal.aborted?'Timeout':String(e.cause?.code||e.message).slice(0,100);
         s.status[label]={ok:false,reason};
       }finally{clearTimeout(timer)}
     });

@@ -63,3 +63,14 @@ test('reject incomplete forecasts and wrong-hour issues',async t=>{
   simulate(t,path=>Response.json(path.endsWith('board.json')?broken:{...run,h:h-3}));
   await assert.rejects(latest(),/No current/);
 });
+
+test('discover a separately captured IQAir comparison even when the issue hour has not changed',async t=>{
+  const iqairAt=at+1200000;
+  const extended={...board,runs:{[h]:{at,iqairAt,fc:{...fc,iqair:Array(25).fill(82)}}}};
+  const {calls}=simulate(t,path=>Response.json(path.endsWith('board.json')?extended:{last:h,iqairAt}));
+  const result=await latest(board);
+  assert.deepEqual(result.board,extended);
+  assert.equal(calls.filter(p=>p.endsWith('board.json')).length,1);
+  assert.equal((await latest(result.board)).board,result.board);
+  assert.equal(calls.filter(p=>p.endsWith('board.json')).length,1);
+});

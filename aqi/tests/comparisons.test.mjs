@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {iqair,caiyun,collect,HOUR} from '../core/feeds.mjs';
+import {iqair,caiyun,collect,HOUR,readIQAir} from '../core/feeds.mjs';
 import {merge} from '../core/archive.mjs';
 import {penalties} from '../core/errors.mjs';
 
@@ -48,4 +48,13 @@ test('IQAir observations and forecasts survive the rolling index and score only 
   assert.equal(outage.status.IQAir.ok,false);
   assert.equal(outage.fc.iqair,undefined);
   assert.equal(merge(board,outage).runs[h].fc.iqair[1],71);
+});
+
+test('prefer the public IQAir China table, falling back only when necessary',async()=>{
+  const direct=await readIQAir(h,async()=>new Response(page(table)),assert.fail);
+  const alternate=await readIQAir(h,async()=>new Response('Not a forecast'),async()=>page(table));
+  assert.equal(direct.site,'iqair.cn');
+  assert.equal(alternate.site,'iqair.com');
+  assert.deepEqual(direct.values,alternate.values);
+  await assert.rejects(readIQAir(h,async()=>new Response('',{status:503}),async()=>''),/HTTP 503/);
 });

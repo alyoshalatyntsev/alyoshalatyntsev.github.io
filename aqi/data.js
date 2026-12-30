@@ -70,11 +70,12 @@ export async function latest(previous){
     read('status.json',v=>Number.isInteger(v.last),version).catch(()=>null),
     first?read('board.json',validBoard,version).catch(()=>null):null
   ]);
-  if(status&&previous?.latest>=status.last&&!previous.recovered)return {board:previous,status};
+  const updated=b=>!status?.iqairAt||b?.h>status.last||b?.runs?.[status.last]?.iqairAt===status.iqairAt;
+  if(status&&previous?.latest>=status.last&&!previous.recovered&&updated(previous))return {board:previous,status};
   if(first&&!candidate)return recover(cached,status,now);
   try{
     const low=Math.max(status?.last??0,cached?.h??0);
-    const board=candidate?.h>=low?candidate:await read('board.json',b=>validBoard(b)&&b.h>=low,status?.last??version);
+    const board=candidate?.h>=low&&updated(candidate)?candidate:await read('board.json',b=>validBoard(b)&&b.h>=low&&updated(b),status?.iqairAt??status?.last??version);
     remember(board);
     return {board,status};
   }catch{

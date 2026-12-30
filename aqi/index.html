@@ -5,7 +5,7 @@
 <title>Beijing air quality</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="./style.css?v=10">
-<script type="module" src="./main.js?v=10"></script>
+<script type="module" src="./main.js?v=11"></script>
 </head>
 <body>
 <main class="wrap">
@@ -110,10 +110,11 @@
 <details><summary>Data sources and units</summary>
 <p id="sourceNote"></p>
 <a id="raw" class="button" download>Download full issue</a>
+<a id="iqairFile" hidden></a>
 <p id="missingFeeds" class="note" hidden></p>
 <p class="note">The list covers the last 45 days. <a href="https://github.com/alyoshalatyntsev/alyoshalatyntsev.github.io/tree/aqi-data/issues">All saved forecasts</a> · <a href="https://github.com/alyoshalatyntsev/alyoshalatyntsev.github.io/actions/workflows/aqi.yml">Collection log</a></p>
 <div class="prose">
-<p>City and station measurements come from CNEMC and Beijing MEMC via <a href="https://quotsoft.net/air/">QuotSoft</a>. US AQI here means the hourly PM₂.₅ reading mapped through the <a href="https://www.epa.gov/aqs">EPA</a> breakpoints. It is a proxy for comparison, distinct from an official daily AQI or NowCast. China AQI is the published multi-pollutant index. <a href="https://www.iqair.com/air-quality/china/beijing/beijing">IQAir</a> reports its own US AQI and hourly forecasts. Caiyun via Xiaomi Weather and <a href="https://tianqi.2345.com/air-54511.htm">2345 Tianqi</a> supply China AQI forecasts.</p>
+<p>City and station measurements come from CNEMC and Beijing MEMC via <a href="https://quotsoft.net/air/">QuotSoft</a>. US AQI here means the hourly PM₂.₅ reading mapped through the <a href="https://www.epa.gov/aqs">EPA</a> breakpoints. It is a proxy for comparison, distinct from an official daily AQI or NowCast. China AQI is the published multi-pollutant index. <a href="https://www.iqair.cn/cn-en/air-quality/china/beijing/beijing">IQAir</a> reports its own US AQI and hourly forecasts. Caiyun via Xiaomi Weather and <a href="https://tianqi.2345.com/air-54511.htm">2345 Tianqi</a> supply China AQI forecasts.</p>
 <p>Air composition uses the <a href="https://atmosphere.copernicus.eu/">Copernicus Atmosphere Monitoring Service</a> global forecast via <a href="https://open-meteo.com/en/docs/air-quality-api">Open-Meteo</a>. Meteorological forecasts and 100 m wind analyses are from <a href="https://open-meteo.com/">Open-Meteo</a>. Data are adapted under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Airport reports come from <a href="https://aviationweather.gov/">NOAA Aviation Weather</a>. Surface wind on the chart is measured at Beijing Capital Airport.</p>
 <p><a href="https://jiaotong.baidu.com/">Baidu Maps</a> provides traffic conditions. <a href="https://firms.modaps.eosdis.nasa.gov/active_fire/">NASA FIRMS</a> supplies VIIRS thermal detections. The satellite map covers 24 hours. A recurring heat source is a 0.02° cell detected on at least five days in a week, including three nights. These may be factories. Brightness is the highest nighttime satellite pixel temperature. Clouds can hide a source.</p>
 <p>Each line in the activity chart uses its available readings from the past week. A city or heat source 150 km from Beijing has 37% of the weight of one in the centre. Factory heat uses the strongest pass per recurring cell each night. Other daytime heat sums the remaining daytime detections. Wind, humidity and mixing height use the Beijing weather grid. Astra 3 has no direct weights for traffic, heat or gases.</p>

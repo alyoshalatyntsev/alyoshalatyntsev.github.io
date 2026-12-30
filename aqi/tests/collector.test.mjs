@@ -44,3 +44,28 @@ test('wrong-hour inputs cannot be written', async t => {
   await assert.rejects(collectHour(dir,start*hour,at=>issue(at-hour)),/Unexpected issue/);
   assert.deepEqual(readdirSync(dir),[]);
 });
+
+test('recover a missing comparison in the same hour without reissuing any forecast',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'aqi-comparison-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const at=start*hour,board=join(dir,'board.json');
+  await collectHour(dir,at,now=>({...issue(now),status:{IQAir:{ok:false}}}));
+  const first=read(board),original=join(dir,'issues',start+'.json');
+  const immutable=readFileSync(original,'utf8');
+  const retry=await collectHour(dir,at+50000,assert.fail,async()=>{throw Error('Missing forecast')});
+  assert.equal(retry.reused,true);
+  assert.deepEqual(read(board),first);
+  const values=Array(25).fill(98),sourceHour=start-1,observed=88,site='iqair.cn';
+  const later=await collectHour(dir,at+300000,assert.fail,async()=>({values,sourceHour,observed,site}));
+  assert.equal(later.readBack,true);
+  assert.equal(later.leads,24);
+  const run=read(board).runs[start];
+  assert.equal(run.iqairAt,at+300000);
+  assert.equal(run.at,at);
+  assert.deepEqual(run.fc.net,first.runs[start].fc.net);
+  assert.deepEqual(run.fc.iqair,values);
+  assert.equal(read(board).city[sourceHour].iqair,observed);
+  assert.deepEqual(read(join(dir,'issues',start+'-iqair.json')),{h:start,at:run.iqairAt,sourceHour,observed,site,values});
+  assert.equal(readFileSync(original,'utf8'),immutable);
+  assert.equal((await collectHour(dir,at+400000,assert.fail,assert.fail)).reused,true);
+});

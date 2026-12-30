@@ -1,11 +1,11 @@
 import {$,state as S,fmt,stamp,esc,hour,get,options} from './shared.js?v=10';
 import {HIDDEN,SECOND,readout,us} from './core/model.mjs';
 import {PLACES} from './core/places.mjs';
-import {latest,readIssue} from './data.js?v=5';
-import {setupCharts,renderChart} from './charts.js?v=10';
+import {latest,readIssue} from './data.js?v=11';
+import {setupCharts,renderChart} from './charts.js?v=11';
 import {initScores,renderScores} from './accuracy.js?v=10';
 import {issueCharts} from './timelines.js?v=10';
-import {renderAtlas} from './maps.js?v=10';
+import {renderAtlas} from './maps.js?v=11';
 let rawURL,displayHour;
 S.places=PLACES;
 function notify(msg){$('notice').hidden=!msg;$('notice').textContent=msg}
@@ -54,9 +54,15 @@ function sources(){
  if(rawURL)URL.revokeObjectURL(rawURL);
  rawURL=URL.createObjectURL(new Blob([JSON.stringify(r)],{type:'application/json'}));
  $('raw').href=rawURL;$('raw').download='Beijing-'+r.h+'.json';
+ const late=S.new.runs[r.h]?.iqairAt;
+ $('iqairFile').hidden=!late;
+ if(late){
+   $('iqairFile').href='https://raw.githubusercontent.com/alyoshalatyntsev/alyoshalatyntsev.github.io/aqi-data/issues/'+r.h+'-iqair.json';
+   $('iqairFile').textContent='IQAir forecast saved '+stamp(late/hour);
+ }
  $('sourceNote').textContent=stamp(r.at/hour)+' · '+r.count+' locations with PM₂.₅ · '+Object.keys(r.grid).length+' forecast grid locations'+
    (r.status.IQAir?.ok?' · '+r.status.IQAir.count+' IQAir forecasts from the '+stamp(r.status.IQAir.last)+' update':'');
- const missing=Object.entries(r.status).filter(([,v])=>!v.ok);
+ const missing=Object.entries(r.status).filter(([name,v])=>!v.ok&&!(name==='IQAir'&&late));
  $('missingFeeds').hidden=!missing.length;
  $('missingFeeds').textContent=missing.map(([name,v])=>name+' ('+v.reason+')').join(' · ');
 }
