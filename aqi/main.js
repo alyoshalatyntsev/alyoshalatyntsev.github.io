@@ -6,7 +6,7 @@ import {setupCharts,renderChart} from './charts.js?v=5';
 import {initMap,renderMap} from './network.js?v=4';
 import {initScores,renderScores} from './accuracy.js?v=4';
 import {issueCharts} from './timelines.js';
-import {renderAtlas} from './maps.js';
+import {renderAtlas} from './maps.js?v=6';
 let rawURL,displayHour;
 S.places=PLACES;
 function notify(msg){$('notice').hidden=!msg;$('notice').textContent=msg}
@@ -121,7 +121,10 @@ async function refresh(){
      $('atlas').hidden=!outlines;
      $('map').closest('.mapbox').hidden=!geo;
      $('network').querySelector('.selectors').hidden=!geo;
-     if(previous!==S.snapshot||newMap)showIssue();
+     if(previous!==S.snapshot||newMap){
+       showIssue();
+       if(!previous&&outlines&&location.hash==='#atlas'&&window.scrollY===0)$('atlas').scrollIntoView();
+     }
      else if(high!==S.new.h||oldBoard!==S.new)sources();
    }
    if(!archive||!geo||!outlines)notify('Some archived data or map files could not be loaded. Try refreshing.');

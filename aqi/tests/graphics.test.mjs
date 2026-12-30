@@ -8,11 +8,12 @@ test('keep surface weather and earlier wind directions separate from forward hou
  const s={h,grid:{},analysis:{}};
  readGrid({latitude:39.9,longitude:116.4,hourly:{
    time:[h-2,h-1,h,h+1].map(t=>t*3600),wind_speed_100m:[2,3,4,5],
-   wind_direction_100m:[0,270,180,90],relative_humidity_2m:[20,15,12,10],
+   wind_direction_100m:[0,270,180,90],wind_speed_10m:[1,2,3,4],wind_direction_10m:[100,110,120,130],
+   wind_speed_850hPa:[12,10,9,8],wind_direction_850hPa:[125,145,165,185],relative_humidity_2m:[20,15,12,10],
    boundary_layer_height:[300,400,500,700]
  }},s,['c0'],'weather');
- assert.deepEqual(s.winds[h-2].c0,[2,0]);
- assert.deepEqual(s.winds[h].c0,[4,180]);
+ assert.deepEqual(s.winds[h-2].c0,[2,0,1,100,12,125]);
+ assert.deepEqual(s.winds[h].c0,[4,180,3,120,9,165]);
  assert.equal(s.winds[h+1],undefined);
  assert.deepEqual(s.grid.c0.dir.slice(0,2),[180,90]);
  assert.equal(s.analysis[h-1].rh,15);

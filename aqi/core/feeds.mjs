@@ -43,7 +43,7 @@ export function readCSV(body,s,group,date){
 function modelURL(ids,kind,full){
   const air=kind==='air', url=air?'https://air-quality-api.open-meteo.com/v1/air-quality':'https://api.open-meteo.com/v1/forecast';
   const params={latitude:ids.map(k=>PLACES[k][1]).join(','),longitude:ids.map(k=>PLACES[k][2]).join(','),
-    timeformat:'unixtime',past_hours:full?74:air?1:5,forecast_hours:26,hourly:Object.keys(air?cams:weather).join(',')};
+    timeformat:'unixtime',past_hours:full?74:air?1:24,forecast_hours:26,hourly:Object.keys(air?cams:weather).join(',')};
   if(!air)params.wind_speed_unit='ms';
   return url+'?'+new URLSearchParams(params);
 }
@@ -65,11 +65,16 @@ export function readGrid(raw,s,ids,kind){
     }
     if(kind==='weather'){
       const winds=s.winds??={};
-      for(let i=id==='c0'?0:Math.max(0,pos-5);i<=pos;i++){
+      for(let i=id==='c0'?0:Math.max(0,pos-24);i<=pos;i++){
         const h=a.time[i]/3600;if(!Number.isInteger(h))continue;
         const w100=asNumber(a.wind_speed_100m?.[i]);
-        if(h>=s.h-5&&h<=s.h&&finite(w100))(winds[h]??={})[id]=[w100,asNumber(a.wind_direction_100m?.[i])];
-        if(id==='c0')s.analysis[h]={w100,w10:asNumber(a.wind_speed_10m?.[i]),
+        const w10=asNumber(a.wind_speed_10m?.[i]),w850=asNumber(a.wind_speed_850hPa?.[i]);
+        // The first pair remains compatible with issues that stored only 100 m wind.
+        if(h>=s.h-24&&h<=s.h&&[w100,w10,w850].some(finite)){
+          (winds[h]??={})[id]=[w100,asNumber(a.wind_direction_100m?.[i]),
+            w10,asNumber(a.wind_direction_10m?.[i]),w850,asNumber(a.wind_direction_850hPa?.[i])];
+        }
+        if(id==='c0')s.analysis[h]={w100,w10,
           rh:asNumber(a.relative_humidity_2m?.[i]),pbl:asNumber(a.boundary_layer_height?.[i])};
       }
     }

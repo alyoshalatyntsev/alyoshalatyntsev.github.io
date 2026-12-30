@@ -4,8 +4,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Beijing air quality</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="./style.css?v=4">
-<script type="module" src="./main.js?v=5"></script>
+<link rel="stylesheet" href="./style.css?v=6">
+<script type="module" src="./main.js?v=6"></script>
 </head>
 <body>
 <main class="wrap">
@@ -71,9 +71,28 @@
 </div>
 <div id="atlas" class="graph" hidden>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs id="mapDefs"></defs></svg>
-<div class="graphhead"><h2>Wind and PM₂.₅</h2><small>Arrows point downwind. Circles indicate calm or variable wind.</small></div>
+<div class="tools" id="windLevels" role="group" aria-label="Wind levels">
+<label><input type="checkbox" value="w10" checked>10 m</label>
+<label><input type="checkbox" value="w100" checked>100 m</label>
+<label><input type="checkbox" value="w850">850 hPa</label>
+<label><input type="checkbox" value="airport">Airports</label>
+<div class="grow"></div>
+<label>Compare <select id="windGap">
+<option value="0">Single hour</option>
+<option value="1">±1 h</option><option value="3" selected>±3 h</option><option value="6">±6 h</option>
+<option value="12">±12 h</option><option value="24">±24 h</option></select></label>
+</div>
+<div class="tools" id="windTime">
+<button id="windPlay" class="icon" aria-label="Play wind maps">▶</button>
+<button id="windBack" class="icon" aria-label="Previous wind hour">−</button>
+<output id="windStamp" for="windHour"></output>
+<input type="range" id="windHour" min="-24" max="24" step="1" value="0" aria-label="Wind map time">
+<button id="windNext" class="icon" aria-label="Next wind hour">+</button>
+<button id="windReset">Issue hour</button>
+</div>
 <div class="legend mapKeys" id="windScale"></div>
 <div id="windPanels"></div>
+<p class="note">Arrows point downwind. Circles indicate calm or variable wind. Forecast colours use North 1.0 in Beijing and CAMS elsewhere.</p>
 <div id="coverageMaps"></div>
 <div id="mapTip" class="hoverbox" hidden></div>
 </div>
@@ -91,7 +110,8 @@
 <p>Air composition uses the <a href="https://atmosphere.copernicus.eu/">Copernicus Atmosphere Monitoring Service</a> global forecast via <a href="https://open-meteo.com/en/docs/air-quality-api">Open-Meteo</a>. Meteorological forecasts and 100 m wind analyses are from <a href="https://open-meteo.com/">Open-Meteo</a>. Data are adapted under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Airport reports come from <a href="https://aviationweather.gov/">NOAA Aviation Weather</a>. Surface wind on the chart is measured at Beijing Capital Airport.</p>
 <p><a href="https://jiaotong.baidu.com/">Baidu Maps</a> provides traffic conditions. <a href="https://firms.modaps.eosdis.nasa.gov/active_fire/">NASA FIRMS</a> supplies VIIRS thermal detections. The satellite map covers 24 hours. A recurring heat source is a 0.02° cell detected on at least five days in a week, including three nights. These may be factories. Brightness is the highest nighttime satellite pixel temperature. Clouds can hide a source.</p>
 <p>Each line in the activity chart uses its available readings from the past week. A city or heat source 150 km from Beijing has 37% of the weight of one in the centre. Factory heat uses the strongest pass per recurring cell each night. Other daytime heat sums the remaining daytime detections. Wind, humidity and mixing height use the Beijing weather grid. North 1.0 has no direct weights for traffic, heat or gases.</p>
-<p>Wind map colours show the nearest monitor’s US AQI. The weather panels use airport observations. The original national weather network and regional warning coverage appear in the archived graphics. DataV supplied the original map outlines. The interactive map uses Natural Earth.</p>
+<p>Each Voronoi cell takes its colour from the nearest plotted site. Before and at the issue hour it shows measured surface PM₂.₅ converted to US AQI. Later cells use city forecasts. The air quality colours stay at ground level when you change the wind height. The arrows show Open-Meteo winds at 10 m and 100 m above ground or on the 850 hPa pressure surface, whose height varies. Airport winds are observations only. Tap a cell or arrow for its value.</p>
+<p>For the first three runs on 30 December, missing historical winds were filled in later from Open-Meteo. The original national weather network and regional warning coverage appear in the archived graphics. DataV supplied the original map outlines. The interactive map uses Natural Earth.</p>
 <p>Earlier forecasts and comparative models come from the <a href="./old/interactive/">original Beijing AQI project</a> and its archived logs. IQAir, Caiyun and the earlier neural networks are historical series. The chart layout follows the original project’s adaptation of Our World in Data.</p></div>
 </details>
 </section>
