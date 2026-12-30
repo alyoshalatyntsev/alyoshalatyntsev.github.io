@@ -14,5 +14,9 @@ export function chartSnapshot(board,archive={}){
     const {net,transport,iqair,flat,cams,tianqi,caiyun}=run.fc;
     runs[t]={at,obsHour,iqairAt,readingsAt,mode,failed,fc:{net,transport,iqair,flat,cams,tianqi,caiyun}};
   }
-  return {h,city,runs};
+  // The range controls can reserve the full span before older samples arrive.
+  const origin=Math.min(h-1,archive.origin??h,...[board,archive].flatMap(b=>[
+    ...Object.keys(b.city??{}),...Object.keys(b.runs??{})
+  ]));
+  return {h,origin,city,runs};
 }

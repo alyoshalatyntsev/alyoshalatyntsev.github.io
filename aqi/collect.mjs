@@ -72,7 +72,8 @@ export async function collectHour(dir, at=Date.now(), gather=collect, getIQAir=r
     }
     if(missing.length)receipt.missing=missing;
     if(!Object.keys(updates).length){
-      if(!existsSync(chartFile))saveChart(chartFile,previous);
+      // Also refresh the compact format on deployment without reissuing.
+      if(!existsSync(chartFile)||!Number.isInteger(read(chartFile).origin))saveChart(chartFile,previous);
       return receipt;
     }
     write(boardFile,previous);

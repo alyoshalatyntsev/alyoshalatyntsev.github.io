@@ -22,6 +22,7 @@ test('the first chart contains 72 hours of AQI history without overlays or map d
     runs[n]={at:n*hour,fc:{net:Array(25).fill(100),w100:[22],iqair:[88],transport:[83]}};
   }
   const chart=chartSnapshot({h,city,runs,lines:{a:1},heat:{},drivers:{}});
+  assert.equal(chart.origin,h-120);
   assert.equal(Object.keys(chart.runs).length,73);
   assert.equal(Object.keys(chart.city).length,73);
   assert.equal(chart.runs[h-73],undefined);

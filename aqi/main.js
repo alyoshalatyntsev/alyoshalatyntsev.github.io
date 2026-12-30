@@ -1,6 +1,6 @@
 import {$,state as S,stamp,day,clock,hour,get} from './shared.js?v=20';
 import {latest,savedChart,rememberChart,validChart,covers} from './data.js?v=24';
-import {setupCharts,renderChart,renderSecondary,lineOptions} from './charts.js?v=24';
+import {setupCharts,renderChart,renderSecondary,lineOptions} from './charts.js?v=25';
 
 let refreshing=false,details,detailsRequest,displayHour;
 function notify(msg){$('notice').hidden=!msg;$('notice').textContent=msg}
@@ -34,7 +34,7 @@ function showFirst(chart){
 }
 
 function loadDetails(){
- return detailsRequest??=import('./details.js?v=24').catch(()=>null);
+ return detailsRequest??=import('./details.js?v=25').catch(()=>null);
 }
 async function replay(){
  const {us}=await import('./core/model.mjs');
@@ -53,7 +53,7 @@ async function replay(){
 // Keep the archive independent. A slow or missing file must never hold up
 // the current chart, including when loading a full board as a fallback.
 function withHistory(B,earlier){
- return {h:B.h,city:{...earlier?.city,...B.city},runs:{...earlier?.runs,...B.runs},lines:B.lines};
+ return {h:B.h,origin:earlier?.origin,city:{...earlier?.city,...B.city},runs:{...earlier?.runs,...B.runs},lines:B.lines};
 }
 function loadHistory(){
  if(S.earlier)return;
@@ -133,7 +133,11 @@ const quick=Promise.resolve(window.firstAQI).then(chart=>{
    rememberChart(chart);
  }
 });
-Promise.race([quick,new Promise(resolve=>setTimeout(resolve,350))]).then(()=>{
+function startBackground(){
  loadDetails();
  refresh();
+}
+Promise.race([quick,new Promise(resolve=>setTimeout(resolve,600))]).then(()=>{
+ if(document.hidden||!S.live)startBackground();
+ else requestAnimationFrame(()=>setTimeout(startBackground,0));
 });

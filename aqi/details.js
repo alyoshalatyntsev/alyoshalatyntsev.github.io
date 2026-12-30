@@ -6,7 +6,7 @@ import {issueCharts} from './timelines.js?v=23';
 import {renderAtlas} from './maps.js?v=23';
 export {renderScores} from './accuracy.js?v=23';
 export {issueCharts,us};
-export {chartSnapshot} from './core/chart.mjs';
+export {chartSnapshot} from './core/chart.mjs?v=25';
 let rawURL;
 S.places=PLACES;
 

@@ -10,19 +10,22 @@ const firstHour=()=>S.cursor-S.duration;
 // Keep the full day on the axes. The horizon only trims the forecast traces.
 const chartRange=()=>({start:firstHour(),cutoff:S.cursor,end:S.cursor+24,forecastEnd:S.cursor+span()});
 function syncTimeline(){
- const {runs,city}=base(),hours=Object.keys(runs).map(Number);
+ const {runs,city,origin}=base(),hours=Object.keys(runs).map(Number);
  S.end=Math.max(...hours);
  S.start=Math.min(S.end-1,...hours,...Object.keys(city).map(Number));
+ // Position both handles against the entire archive. Interaction is still
+ // bounded by S.start until those older readings are present.
+ const railStart=Number.isInteger(origin)?Math.min(S.start,origin):S.start;
  S.cursor=clamp(S.cursor??S.end,S.start+1,S.end);
  S.duration=clamp(S.duration,1,S.cursor-S.start);
  for(const [id,label,h] of [['from','startClock',firstHour()],['cursor','clock',S.cursor]]){
    const input=$(id);
-   Object.assign(input,{min:S.start,max:S.end,value:h});
+   Object.assign(input,{min:railStart,max:S.end,value:h});
    input.setAttribute('aria-valuetext',stamp(h));
    $(label).textContent=stamp(h);
  }
- const pct=n=>100*n/(S.end-S.start)+'%';
- $('selection').style.left=pct(firstHour()-S.start);
+ const pct=n=>100*n/(S.end-railStart)+'%';
+ $('selection').style.left=pct(firstHour()-railStart);
  $('selection').style.right=pct(S.end-S.cursor);
 }
 function setCutoff(h){
@@ -49,7 +52,7 @@ function handle(id,move){
    if(e.touches.length!==1)return;
    e.preventDefault();stop();
    const x=e.touches[0].clientX,origin=+input.value;
-   const scale=(S.end-S.start)/input.parentElement.getBoundingClientRect().width;
+   const scale=(input.max-input.min)/input.parentElement.getBoundingClientRect().width;
    input.ontouchmove=e=>{
      if(e.touches.length!==1)return;
      const h=origin+Math.round((e.touches[0].clientX-x)*scale);
