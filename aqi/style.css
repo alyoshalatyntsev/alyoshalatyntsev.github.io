@@ -140,3 +140,34 @@ pre{padding:14px;background:var(--light);overflow:auto;font-size:.86rem}
  button,.tools,.timeline,footer,.hoverbox{display:none!important}
  .wrap{width:100%}body{font-size:11pt}.graph{break-inside:avoid}
 }
+.switches{gap:4px 12px;margin:6px 0 2px}
+.switches button{border:none;min-height:28px;padding:2px 3px;font-size:.88rem;font-weight:400}
+.switches [aria-pressed=false]{color:#757f87}
+.switches .dots i,.mapKeys i{width:10px;height:10px;border-radius:50%}
+.mapKeys .square{border-radius:1px}
+.mapKeys{margin:8px 0 14px}
+#coverageMaps .graph,#model{border-top:1px solid var(--rule);padding-top:18px}
+.pairMaps,#windPanels{display:grid;align-items:center}
+.pairMaps>div,#windPanels>div{position:relative;min-width:0}
+#mapTip{min-width:0;max-width:100%;width:max-content;padding:6px 9px;overflow-wrap:anywhere}
+.pairMaps{grid-template-columns:1.1fr 1fr;gap:4%;max-width:1130px;margin:0 auto 18px}
+#windPanels{grid-template-columns:repeat(3,1fr);gap:10px 14px}
+#atlas small{display:block;color:var(--grey);font-size:.875rem}
+#atlas svg[role=img]{display:block;width:100%;margin-top:5px;background:#f4f8fa;border:1px solid var(--rule);overflow:hidden}
+#atlas svg text{font-size:13px;font-weight:500;fill:#3a4850;paint-order:stroke;stroke:#fff;stroke-width:3px;pointer-events:none}
+#windPanels svg text{font-size:17px}
+#atlas svg circle:hover,#atlas svg rect:hover{stroke:#172e42;stroke-width:2px}
+#originals{margin:0 0 18px}
+#originals img{display:block;width:100%;height:auto;margin:8px auto 16px}
+#originals img+img{border-top:1px solid var(--rule);padding-top:12px}
+#driverPlot .hoverbox{line-height:1.45}
+@media(max-width:740px){
+ .switches{gap:0 6px}
+ .switches button{font-size:.84rem}
+ #windPanels{grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,auto);grid-auto-flow:column;gap:9px}
+ #windPanels small{font-size:.76rem}
+ .pairMaps{grid-template-columns:1fr;gap:10px}
+ #atlas svg text{font-size:16px}
+ #windPanels svg text{font-size:23px}
+}
+.switches [aria-pressed=false] i{color:#c6cfd5!important}

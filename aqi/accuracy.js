@@ -1,4 +1,5 @@
 import {$,state as S,finite,fmt,iso,key,names,color,csv,tabs,ticks,path,hour} from './shared.js';
+import {performanceCharts} from './timelines.js';
 let pairs=[],models=[];
 function plot(scores,metric){
  const el=$('scorePlot'),w=Math.max(270,el.clientWidth),h=w>620?280:216,l=40,b=h-30,r=w-18;
@@ -40,6 +41,7 @@ export function renderScores(){
  $('scoreCaption').textContent=(live?'Last 45 days':'5 November to 5 December 2026 · '+S.results.issues+' issue hours')+' · '+pairs.length.toLocaleString('en')+' matched forecast'+(pairs.length===1?'':'s')+'. '+(metric==='bias'?'Positive means the model forecast too high.':'Lower is better.')+' Errors are in US AQI points.';
  $('scoreLegend').innerHTML=models.map(k=>key(k)).join('');
  plot(scores,metric);
+ performanceCharts(B,models);
  $('testNote').textContent=(live?'Only new forecasts saved before their targets are counted. ':'North 1.0 is a retrospective replay. The weights were fixed before this comparison. Earlier project reports had already described some of these dates. ')+
  'At each lead time, all models are compared on the same forecast and observation hours. The target is Beijing’s reported hourly PM₂.₅ mapped to US AQI. IQAir may use different monitors and averaging. Leads count from the start of the issue hour, as on the original site. Missing observations are excluded. Overlapping forecasts are correlated.';
  $('errorsCsv').disabled=!pairs.length;

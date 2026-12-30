@@ -45,3 +45,30 @@ test('exclude incomplete regional samples and group failed requests',()=>{
  assert.deepEqual(failedFeeds({'Traffic · Beijing':{ok:false},'FIRMS · N20':{ok:false},'CAMS · Beijing':{ok:true}}),
   {air:0,ground:0,grid:0,traffic:1,heat:1});
 });
+
+import {penalties,weekly,scale} from '../core/errors.mjs';
+test('relative errors weight the two lead bands equally, leaving missing targets out',()=>{
+ const runs={};
+ for(let i=1;i<=7;i++){
+   const fc={net:[]};fc.net[i]=i===7?50:0;
+   runs[h-i]={fc};
+ }
+ assert.equal(scale(1),4.2);assert.equal(scale(9),19.4);
+ const p=penalties({runs,city:{[h]:{us:0},[h+1]:{us:null}}},'net');
+ assert.equal(p[h],(9/scale(7))**2/2);assert.equal(p[h+1],undefined);
+});
+test('weekly total requires 126 measured hours and never extrapolates',()=>{
+ const scores=Object.fromEntries(Array.from({length:169},(_,t)=>[t,1]));
+ assert.deepEqual(weekly(scores),{168:168});
+ for(let i=1;i<=42;i++)delete scores[i];
+ assert.deepEqual(weekly(scores),{168:168});
+ delete scores[43];assert.deepEqual(weekly(scores),{});
+ for(let i=169;i<=211;i++)scores[i]=2;
+ assert.equal(weekly(scores)[168],undefined);assert.equal(weekly(scores)[169],168.5);
+ assert.ok(weekly(scores)[211]>168);
+});
+test('China AQI forecasts are scored against the reported China index',()=>{
+ const runs={[h-1]:{fc:{caiyun:[null,50],tianqi:[null,100]}}},city={[h]:{us:20,cn:50}};
+ assert.equal(penalties({runs,city},'caiyun')[h],0);
+ assert.equal(penalties({runs,city},'tianqi')[h],(25/4.2)**2);
+});

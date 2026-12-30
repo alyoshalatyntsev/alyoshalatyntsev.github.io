@@ -3,8 +3,10 @@ import {HIDDEN,SECOND,readout,us} from './core/model.mjs';
 import {PLACES} from './core/places.mjs';
 import {latest,readIssue} from './data.js';
 import {setupCharts,renderChart} from './charts.js?v=2';
-import {initMap,renderMap} from './network.js?v=3';
-import {initScores,renderScores} from './accuracy.js?v=3';
+import {initMap,renderMap} from './network.js?v=4';
+import {initScores,renderScores} from './accuracy.js?v=4';
+import {issueCharts} from './timelines.js';
+import {renderAtlas} from './maps.js';
 let rawURL;
 S.places=PLACES;
 function notify(msg){$('notice').hidden=!msg;$('notice').textContent=msg}
@@ -75,6 +77,8 @@ function showIssue(){
  sources();
  if(S.geo)renderMap(true);
  explain();
+ issueCharts();
+ renderAtlas();
 }
 
 async function refresh(){
@@ -88,23 +92,25 @@ async function refresh(){
    $('dataset').querySelector('[data-v="live"]').disabled=!S.fresh;
    if(initial||high!==S.new.h)renderChart();
    // Ancillary assets should never prevent the forecast chart from rendering.
-   const [archive,geo]=await Promise.all([
+   const [archive,geo,outlines]=await Promise.all([
      loadReplay().then(()=>true).catch(()=>false),
-     S.geo||get('./map.json').catch(()=>null)
+     S.geo||get('./map.json').catch(()=>null),
+     S.outlines||get('./outlines.json').catch(()=>null)
    ]);
    $('dataset').querySelector('[data-v="replay"]').disabled=!archive;
    $('accuracy').hidden=!archive;
    if(archive)renderScores();
    $('network').hidden=$('model').hidden=!S.snapshot;
    if(S.snapshot){
-     const newMap=!S.geo&&geo;
-     S.geo=geo;
+     const newMap=(!S.geo&&geo)||(!S.outlines&&outlines);
+     S.geo=geo;S.outlines=outlines;
+     $('atlas').hidden=!outlines;
      $('map').closest('.mapbox').hidden=!geo;
      $('network').querySelector('.selectors').hidden=!geo;
      if(previous!==S.snapshot||newMap)showIssue();
      else if(high!==S.new.h)sources();
    }
-   if(!archive||!geo)notify('Some archived data or map files could not be loaded. Try refreshing.');
+   if(!archive||!geo||!outlines)notify('Some archived data or map files could not be loaded. Try refreshing.');
  }catch{
    $('loading').hidden=true;
    notify(initial?'Could not load the readings. Please reload the page.':'Refresh failed. The previous issue remains in view.');
@@ -130,7 +136,7 @@ $('saved').onchange=async e=>{
 let timer;
 window.addEventListener('resize',()=>{
  clearTimeout(timer);
- timer=setTimeout(()=>{renderChart();renderScores();if(S.geo)renderMap()},110);
+ timer=setTimeout(()=>{renderChart();renderScores();if(S.geo)renderMap();if(S.snapshot)issueCharts()},110);
 });
 function poll(){
  if(!document.hidden&&!$('lines').open&&(!S.fresh||(S.data==='live'&&S.cursor===S.end)))refresh();
