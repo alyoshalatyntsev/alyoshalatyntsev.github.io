@@ -4,6 +4,7 @@ import {mkdtempSync, readFileSync, readdirSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {collectHour} from '../collect.mjs';
+import {chartSnapshot} from '../core/chart.mjs';
 
 const hour = 3600000;
 const start = 499600;
@@ -13,6 +14,24 @@ const issue = at => {
           grid:{}, ground:{}, analysis:{}, status:{}, fc:{net:Array(25).fill(91)}};
 };
 const read = file => JSON.parse(readFileSync(file, 'utf8'));
+
+test('the first chart contains 72 hours of AQI history without overlays or map data',()=>{
+  const h=start,city={},runs={};
+  for(let n=h-120;n<=h;n++){
+    city[n]={us:100,cn:95,w100:22};
+    runs[n]={at:n*hour,fc:{net:Array(25).fill(100),w100:[22],iqair:[88],transport:[83]}};
+  }
+  const chart=chartSnapshot({h,city,runs,lines:{a:1},heat:{},drivers:{}});
+  assert.equal(Object.keys(chart.runs).length,73);
+  assert.equal(Object.keys(chart.city).length,73);
+  assert.equal(chart.runs[h-73],undefined);
+  assert.equal(chart.runs[h-72].fc.transport[0],83);
+  assert.deepEqual(chart.runs[h].fc.net,runs[h].fc.net);
+  assert.equal(chart.runs[h].fc.w100,undefined);
+  assert.equal(chart.city[h].w100,undefined);
+  assert.equal(chart.heat,undefined);
+  assert.equal(chart.lines,undefined);
+});
 
 test('save one complete forecast, preserve it across outages, and retry the failed hour', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'north-test-'));
@@ -24,10 +43,17 @@ test('save one complete forecast, preserve it across outages, and retry the fail
   assert.equal(first.readBack,true);
   assert.equal((await collectHour(dir,at+50000,assert.fail)).reused,true);
   const old = read(board);
+  const chart=join(dir,'chart.json'),firstChart=read(chart);
+  assert.deepEqual(firstChart.runs[start].fc.net,old.runs[start].fc.net);
+  assert.equal(firstChart.city[start].us,old.city[start].us);
+  rmSync(chart);
+  await collectHour(dir,at+50000,assert.fail);
+  assert.deepEqual(read(chart),firstChart);
   for (const net of [null, [], [1], [...Array(24).fill(42),NaN]]) {
     const failure = await collectHour(dir,at+hour,now=>({...issue(now),fc:{net}}));
     assert.equal(failure.retry,true);
     assert.deepEqual(read(board),old);
+    assert.deepEqual(read(chart),firstChart);
     assert.equal(read(status).lastFailure.h,start+1);
     assert.deepEqual(readdirSync(join(dir,'issues')),[start+'.json']);
   }
@@ -35,6 +61,7 @@ test('save one complete forecast, preserve it across outages, and retry the fail
   assert.deepEqual(read(status),{last:start+1,lastFailure:null});
   assert.deepEqual(read(board).runs[start],old.runs[start]);
   assert.equal(read(board).runs[start+1].fc.net.length,25);
+  assert.equal(read(chart).h,start+1);
   assert.equal((await collectHour(dir,at,assert.fail)).reused,true);
 });
 
@@ -65,6 +92,7 @@ test('recover a missing comparison in the same hour without reissuing any foreca
   assert.deepEqual(run.fc.net,first.runs[start].fc.net);
   assert.deepEqual(run.fc.iqair,values);
   assert.equal(read(board).city[sourceHour].iqair,observed);
+  assert.deepEqual(read(join(dir,'chart.json')).runs[start].fc.iqair,values);
   assert.deepEqual(read(join(dir,'issues',start+'-iqair.json')),{h:start,at:run.iqairAt,sourceHour,observed,site,values});
   assert.equal(readFileSync(original,'utf8'),immutable);
   assert.equal((await collectHour(dir,at+400000,assert.fail,assert.fail)).reused,true);
@@ -101,6 +129,8 @@ test('a late measurement updates the chart, preserves the issue and permits a la
   const receipt=await collectHour(dir,readingsAt,assert.fail,offline,{getReadings:async()=>rows});
   assert.equal(receipt.readBack,true);
   assert.equal(read(board).city[start].us,153);
+  assert.equal(read(join(dir,'chart.json')).city[start].us,153);
+  assert.equal(read(join(dir,'chart.json')).runs[start].obsHour,start-1);
   assert.deepEqual(read(board).lines[start]['1001A'],[82,null]);
   assert.deepEqual(read(join(dir,'issues',start+'-readings.json')),{h:start,at:readingsAt,rows});
   assert.equal(read(board).runs[start].obsHour,start-1);

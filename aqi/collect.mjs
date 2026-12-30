@@ -3,9 +3,19 @@ import {join, resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {collect, epoch, readIQAir, readLateMeasurements} from './core/feeds.mjs';
 import {merge, mergeReadings, summary} from './core/archive.mjs';
+import {chartSnapshot} from './core/chart.mjs';
 
 const read = file => JSON.parse(readFileSync(file, 'utf8'));
 const write = (file, value, flag='w') => writeFileSync(file, JSON.stringify(value)+'\n', {flag});
+
+function saveChart(file,board){
+  const earlier=new URL('./earlier.json',import.meta.url);
+  const chart=chartSnapshot(board,existsSync(earlier)?read(earlier):{});
+  write(file,chart);
+  const check=read(file),h=board.h;
+  if(check.h!==h||JSON.stringify(check.runs[h].fc.net)!==JSON.stringify(board.runs[h].fc.net)||
+     check.city[h]?.us!==board.city[h]?.us)throw Error('Chart read-back failed');
+}
 
 // This directory is a disposable checkout of the data branch. The ref update
 // publishes the index and its corresponding issue together, or neither.
@@ -13,6 +23,7 @@ export async function collectHour(dir, at=Date.now(), gather=collect, getIQAir=r
     {getReadings=readLateMeasurements, automatic=false}={}) {
   const h = epoch(at);
   const boardFile = join(dir, 'board.json');
+  const chartFile = join(dir, 'chart.json');
   const statusFile = join(dir, 'status.json');
   const previous = existsSync(boardFile) ? read(boardFile) : null;
   if (previous && (!previous.runs?.[previous.h] || previous.latest !== previous.h)) {
@@ -60,8 +71,12 @@ export async function collectHour(dir, at=Date.now(), gather=collect, getIQAir=r
       }
     }
     if(missing.length)receipt.missing=missing;
-    if(!Object.keys(updates).length)return receipt;
+    if(!Object.keys(updates).length){
+      if(!existsSync(chartFile))saveChart(chartFile,previous);
+      return receipt;
+    }
     write(boardFile,previous);
+    saveChart(chartFile,previous);
     write(statusFile,{...read(statusFile),...updates});
     const saved=read(boardFile);
     if(updates.iqairAt && JSON.stringify(saved.runs[h].fc.iqair)!==
@@ -80,7 +95,9 @@ export async function collectHour(dir, at=Date.now(), gather=collect, getIQAir=r
   const file = join(dir, 'issues', h+'.json');
   mkdirSync(join(dir, 'issues'), {recursive:true});
   write(file, issue, 'wx');
-  write(boardFile, merge(previous, issue));
+  const next=merge(previous,issue);
+  write(boardFile,next);
+  saveChart(chartFile,next);
   write(statusFile, {last:h, lastFailure:null});
   const saved = read(file);
   const index = read(boardFile);

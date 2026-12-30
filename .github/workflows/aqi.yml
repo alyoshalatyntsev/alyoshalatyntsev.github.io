@@ -56,6 +56,7 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /board.json
+            /chart.json
             /status.json
       - name: Save and verify the hourly forecast
         working-directory: feed
@@ -66,6 +67,7 @@ jobs:
           node ../source/aqi/collect.mjs . || result=$?
           if [[ $result != 0 && $result != 2 ]]; then exit "$result"; fi
           git add --sparse -- board.json status.json
+          if [[ -f chart.json ]]; then git add --sparse -- chart.json; fi
           if [[ -d issues ]]; then git add --sparse -- issues/*.json; fi
           if ! git diff --cached --quiet; then
             git config user.name "github-actions[bot]"
