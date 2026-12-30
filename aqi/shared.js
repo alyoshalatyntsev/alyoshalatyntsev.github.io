@@ -11,9 +11,22 @@ export const esc=x=>String(x??'').replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;',
 export async function get(url){
   const res=await fetch(url,{cache:'no-store'});if(!res.ok)throw Error('Request returned '+res.status+' for '+url);return res.json()
 }
+// The collector's forecast keys. A replay can contain additional, retired models.
+export const forecastTypes={
+ us:['net','transport','flat','cams','iqair'],cn:['tianqi','caiyun'],wind:['w10','w100']
+};
+const modelIds=Object.values(forecastTypes).flat();
+export const defaultLines=()=>new Set(modelIds.filter(k=>k!=='flat'&&k!=='cams'));
+export function collectedModels(board){
+  if(!board?.latest)return new Set(modelIds);
+  // Use one forecast horizon of live issues so a single provider timeout
+  // doesn't remove a line. Archived runs and measurements don't count.
+  const recent=Array.from({length:24},(_,i)=>board.runs[board.latest-i]?.fc);
+  return new Set(modelIds.filter(k=>recent.some(fc=>fc?.[k]?.some((v,i)=>i>0&&finite(v)))));
+}
 export const spec={
  actual:['Measured','#18252c'],net:['Astra 3','#007e70'],transport:['Upwind','#c26416'],flat:['No change','#687c91'],
- cams:['CAMS','#b44333'],astra2:['Astra 2','#7e8311'],iqair:['IQAir','#246fc1'],iqairObs:['IQAir measured','#246fc1'],astra:['Astra','#8c562d'],fable:['Fable','#0a91b0'],oldwind:['Old wind model','#5b9c68'],
+ cams:['CAMS','#b44333'],iqair:['IQAir','#246fc1'],iqairObs:['IQAir measured','#246fc1'],
  tianqi:['2345 Tianqi','#5944b2'],caiyun:['Caiyun','#a257a6'],w100:['100 m forecast','#2878c6'],w10:['10 m forecast','#d16326'],
  analysis:['100 m analysis','#152836'],ground:['Airport wind','#6b777d']
 };
@@ -56,5 +69,5 @@ export const pair=(a,b)=>'<div class="kv"><span>'+esc(a)+'</span><b>'+esc(b)+'</
 export const path=(p,X,Y)=>p.map(([x,y],i)=>((i&&x-p[i-1][0]<=1.001)?'L':'M')+X(x).toFixed(1)+' '+Y(y).toFixed(1)).join('');
 export const clamp=(n,lo,hi)=>Math.min(Math.max(n,lo),hi);
 export function ticks(max){const r=max/5,n=10**Math.floor(Math.log10(Math.max(.01,r)));return n*([1,1.5,2,2.5,3,4,5,6,8,10].find(d=>d*n>=r)??10)}
-export const state={data:'live',panel:'both',horizon:'24',stride:3,duration:72,selected:new Set(['net','transport','astra2','iqair','caiyun','tianqi','w100','w10']),stations:new Set(),score:'archive',period:'hourly'};
+export const state={data:'live',panel:'both',horizon:'24',stride:3,duration:72,selected:defaultLines(),stations:new Set(),score:'archive',period:'hourly'};
 

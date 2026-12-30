@@ -3,11 +3,33 @@ import assert from 'node:assert/strict';
 import {iqair,caiyun,collect,HOUR,readIQAir} from '../core/feeds.mjs';
 import {merge} from '../core/archive.mjs';
 import {penalties} from '../core/errors.mjs';
+import {collectedModels,defaultLines} from '../shared.js';
 
 const h=Date.parse('2027-01-01T00:00:00+08:00')/HOUR;
 const table=Array.from({length:26},(_,i)=>'<div>'+String(i%24).padStart(2,'0')+':00</div><b>'+(70+i)+'</b><span>6°</span>');
 const page=rows=>'<script>Hourly forecast</script><h2>Air quality in Beijing</h2>23:00, Dec 31 Local time '+
   '92 US AQI⁺ <h3>Hourly forecast</h3>Now 92 '+rows.join(' ')+' Daily forecast 01:00 222';
+
+test('only current collector models can appear in the charts, including archive replay and reset',()=>{
+  const active=['net','transport','flat','cams','iqair','caiyun','tianqi','w10','w100'];
+  const keys=[...active,'astra','astra2','oldwind','fable'];
+  const fc=Object.fromEntries(keys.map(id=>[id,[0,1,2]]));
+  assert.deepEqual(collectedModels({latest:h,runs:{[h]:{fc}}}),new Set(active));
+  assert.deepEqual(collectedModels({runs:{}}),new Set(active));
+  assert.deepEqual(defaultLines(),new Set(active.filter(k=>k!=='flat'&&k!=='cams')));
+});
+
+test('a provider can miss an issue, disappear after a day and return with a late forecast',()=>{
+  const runs={
+    [h-24]:{fc:{iqair:[50,51,52]}},
+    [h-23]:{fc:{tianqi:[null,65,66]}},
+    [h]:{fc:{net:[10,9],iqair:[50,null],caiyun:[null,null],w10:[0,0]}}
+  };
+  const board={latest:h,runs};
+  assert.deepEqual(collectedModels(board),new Set(['net','tianqi','w10']));
+  runs[h].fc.iqair=[50,51,52];
+  assert.ok(collectedModels(board).has('iqair'));
+});
 
 test('IQAir keeps the source reading separate and aligns hour 24 across local New Year',()=>{
   const {sourceHour,observed,values}=iqair(page(table),h);

@@ -1,9 +1,9 @@
-import {$,state as S,day,clock,stamp,finite,fmt,tabs,esc,key,color,names,path,clamp,ticks,hour,focusLines} from './shared.js?v=10';
+import {$,state as S,day,clock,stamp,finite,fmt,tabs,esc,key,color,names,path,clamp,ticks,hour,focusLines,forecastTypes,defaultLines} from './shared.js?v=16';
 import {us} from './core/model.mjs';
 import {trackTimeMarkers} from './core/time-markers.mjs';
-import {pointReadout} from './point-readout.js';
+import {pointReadout} from './point-readout.js?v=16';
 const drawTimeMarkers=trackTimeMarkers();
-const types={us:['net','transport','flat','cams','astra2','iqair','astra','fable','oldwind'],cn:['tianqi','caiyun'],wind:['w10','w100']};
+const modelsFor=p=>forecastTypes[p].filter(k=>S.collected.has(k));
 const titles={us:'US AQI',cn:'China AQI',wind:'Wind speed, m/s'};
 const overlays=['#994862','#437576','#7259a1','#80662a','#5a809e'];
 let timer;
@@ -73,7 +73,7 @@ function build(p){
    for(const id of S.stations){obs(id,t=>p==='us'?us(lines?.[t]?.[id]?.[0]):lines?.[t]?.[id]?.[1],S.places[id][0],overlays[i++%overlays.length],true)}
  }
  const samples=Object.keys(runs).map(Number).filter(t=>t>=a&&t<=S.cursor).sort((a,b)=>b-a);
- for(const k of types[p]){
+ for(const k of modelsFor(p)){
    if(!S.selected.has(k))continue;
    let last=Infinity;
    for(const t of samples){
@@ -81,7 +81,6 @@ function build(p){
      if(!v||last-t<S.stride)continue;
      const pts=v.slice(0,span()+1).map((y,i)=>[t+i,y]).filter(q=>finite(q[1]));
      if(pts.length<2)continue;
-     if(pts[0][0]===t+1&&finite(city[t]?.[p])&&['astra2','astra','oldwind','fable'].includes(k))pts.unshift([t,city[t][p]]);
      all.push({id:k+'-'+t,k,label:names(k),ink:color(k),pts,issue:t,at:k==='iqair'?r.iqairAt??r.at:r.at,latest:last===Infinity,legacy:r.mode==='archive'});
      last=t;
    }
@@ -207,15 +206,20 @@ export function renderChart(){
  $('chartNote').textContent=S.data==='live'
    ?'Select a line or its name to highlight it. Select again to clear.'
    :'The shaded interval follows the cutoff. Astra 3 and Upwind use archived inputs.';
- if(S.data==='live'&&S.cursor===S.end&&S.selected.has('iqair')&&S.panel!=='cn'&&!S.new.runs[S.end]?.fc.iqair){
+ if(S.data==='live'&&S.cursor===S.end&&S.collected.has('iqair')&&S.selected.has('iqair')&&S.panel!=='cn'&&!S.new.runs[S.end]?.fc.iqair){
    $('chartNote').textContent+=' IQAir was unavailable for this issue.';
  }
 }
 function change(){renderChart()}
 function stop(){clearInterval(timer);timer=null;$('play').textContent='▶';$('play').ariaLabel='Play through hours'}
-function lineOptions(){
+export function lineOptions(){
  const check=k=>'<label><input type="checkbox" data-name="'+k+'" '+(S.selected.has(k)?'checked':'')+'>'+key(k)+'</label>';
- $('lineOptions').innerHTML=['us','cn','wind'].map(k=>'<h3>'+titles[k]+'</h3>'+types[k].map(check).join('')+(k==='us'&&S.data==='live'?check('iqairObs'):'')).join('');
+ const panels=S.data==='live'?['us','cn','wind']:['us','cn'];
+ $('lineOptions').innerHTML=panels.map(p=>{
+   const ids=modelsFor(p);
+   if(p==='us'&&S.data==='live')ids.push('iqairObs');
+   return ids.length?'<h3>'+titles[p]+'</h3>'+ids.map(check).join(''):'';
+ }).join('');
  stationOptions();
 }
 function stationOptions(){
@@ -266,6 +270,6 @@ export function setupCharts(){
    if(!site&&!name)return;
    if(e.target.checked)set.add(site||name);else set.delete(site||name);change();
  };
- $('reset').onclick=()=>{stop();if(S.new?.latest)S.data='live';S.cursor=null;S.panel='both';S.horizon='24';S.selected=new Set(['net','transport','iqair','astra2','caiyun','tianqi','w10','w100']);S.stations.clear();S.duration=72;$('stride').value=S.stride=1;$('stationSearch').value='';if(!$('lines').hidden)lineOptions();change()};
+ $('reset').onclick=()=>{stop();if(S.new?.latest)S.data='live';S.cursor=null;S.panel='both';S.horizon='24';S.selected=defaultLines();S.stations.clear();S.duration=72;$('stride').value=S.stride=1;$('stationSearch').value='';if(!$('lines').hidden)lineOptions();change()};
 }
 
