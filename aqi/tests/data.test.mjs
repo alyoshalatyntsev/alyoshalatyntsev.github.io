@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {latest,readIssue} from '../data.js';
+import {latest,readIssue,savedChart,rememberChart,validChart,covers} from '../data.js';
+import {chartSnapshot} from '../core/chart.mjs';
 
 const h=Math.floor(Date.now()/3600000),at=h*3600000;
 const fc={net:Array(25).fill(101)};
@@ -25,6 +26,35 @@ function simulate(t,respond){
   });
   return {calls,cache};
 }
+
+test('the first chart needs a valid issue, real measurement and complete forecast within its horizon',t=>{
+  const {cache,calls}=simulate(t,fail);
+  const chart=chartSnapshot({...board,runs:{[h]:{at,fc,obsHour:h}}});
+  assert.equal(validChart(chart,h),true);
+  assert.equal(validChart(chart,h-1),false);
+  assert.equal(validChart(chart,h+24),false);
+  assert.equal(validChart({...chart,city:{}}),false);
+  assert.equal(validChart({...chart,runs:{[h]:{at,obsHour:h,fc:{net:Array(25).fill(null)}}}}),false);
+  assert.equal(validChart({...chart,runs:{[h]:{at:at-3600000,obsHour:h,fc}}}),false);
+  rememberChart(chart);
+  assert.deepEqual(savedChart(),JSON.parse(JSON.stringify(chart)));
+  assert.deepEqual(calls,[]);
+  cache.set([...cache.keys()][0],'{');
+  assert.equal(savedChart(),undefined);
+});
+
+test('a slower download cannot undo late readings or IQAir changes',async t=>{
+  const first={...board,runs:{[h]:{at,fc,obsHour:h}}};
+  const newer={...first,runs:{[h]:{...first.runs[h],readingsAt:at+10,iqairAt:at+20}}};
+  assert.equal(covers(first,newer),false);
+  assert.equal(covers(newer,first),true);
+  assert.equal(covers({h:h-1},newer),false);
+  let requests=0;
+  simulate(t,path=>Response.json(path.endsWith('board.json')?(++requests===1?first:newer):{last:h}));
+  const result=await latest(null,chartSnapshot(newer));
+  assert.deepEqual(result.board,newer);
+  assert.equal(requests,2);
+});
 
 test('forecasts load independently of the detailed map file or status file',async t=>{
   const {calls}=simulate(t,path=>path.endsWith('board.json')?Response.json(board):fail());

@@ -1,11 +1,9 @@
 import {$,state as S,stamp,finite,fmt,tabs,esc,key,color,names,path,clamp,ticks,hour,focusLines,forecastTypes,defaultLines} from './shared.js?v=20';
-import {us} from './core/model.mjs';
 import {forecastAxis,markTimes} from './forecast-axis.js?v=22';
-import {renderScores} from './accuracy.js?v=23';
 import {pointReadout} from './point-readout.js?v=20';
 const titles={us:'US AQI',cn:'China AQI',wind:'Wind speed, m/s'};
 const overlays=['#994862','#437576','#7259a1','#80662a','#5a809e'];
-let timer;
+let timer,extras;
 const span=()=>S.horizon==='custom'?clamp(parseInt($('custom').value)||12,1,24):+S.horizon;
 const base=()=>S.data==='live'?S.live:S.replay;
 const firstHour=()=>S.cursor-S.duration;
@@ -71,7 +69,7 @@ function build(p,{start:a,cutoff,end:b}){
    obs('actual',t=>city[t]?.[p]);
    if(p==='us'&&S.selected.has('iqairObs'))obs('iqairObs',t=>city[t]?.iqair,undefined,undefined,true);
    let i=0;
-   for(const id of S.stations){obs(id,t=>p==='us'?us(lines?.[t]?.[id]?.[0]):lines?.[t]?.[id]?.[1],S.places[id][0],overlays[i++%overlays.length],true)}
+   for(const id of S.stations){obs(id,t=>p==='us'?extras.us(lines?.[t]?.[id]?.[0]):lines?.[t]?.[id]?.[1],S.places[id][0],overlays[i++%overlays.length],true)}
  }
  const samples=Object.keys(runs).map(Number).filter(t=>t>=a&&t<=cutoff).sort((a,b)=>b-a);
  for(const k of forecastTypes[p]){
@@ -195,16 +193,21 @@ function renderPanel(host,p,range){
  if(lines.length)plot(p,lines,range);
  else $('plot-'+p).innerHTML='<p class="empty">No readings in this window. Change the time or the lines shown.</p>';
 }
-export function renderChart(){
+export function renderChart(keepPlot=false){
  if($('forecast').hidden||!base())return;
  tabs('panel',S.panel);
  tabs('horizon',S.horizon);
  $('customWrap').hidden=S.horizon!=='custom';
  syncTimeline();
  const range=chartRange();
- renderPanel($('charts'),S.panel,range);
+ if(!keepPlot)renderPanel($('charts'),S.panel,range);
+ if(extras)renderSecondary(extras);
+}
+export function renderSecondary(modules){
+ extras=modules;
+ const range=chartRange();
  renderPanel($('windSpeed'),S.data==='live'?'wind':null,range);
- renderScores(base(),range);
+ extras.renderScores(base(),range);
 }
 function change(){renderChart()}
 function stop(){clearInterval(timer);timer=null;$('play').textContent='▶';$('play').ariaLabel='Play through hours'}
@@ -219,13 +222,14 @@ export function lineOptions(){
 }
 function stationOptions(){
  const q=$('stationSearch').value.toLowerCase();
+ if(!S.places||!S.points){$('stationOptions').textContent='Loading stations…';return}
  $('stationOptions').innerHTML=S.data==='replay'?'Station overlays are unavailable for archived readings.':Object.entries(S.places).filter(([id,p])=>(id+' '+p[0]).toLowerCase().includes(q)&&S.points.has(id)).sort(([k],[j])=>Number(S.stations.has(j))-Number(S.stations.has(k))).map(([id,p])=>'<label><input type="checkbox" data-site="'+esc(id)+'" '+(S.stations.has(id)?'checked':'')+'>'+esc(p[0])+' <small>'+esc(id)+'</small></label>').join('');
 }
 export function setupCharts(){
  $('errorPeriod').onclick=e=>{
    if(!e.target.dataset.v)return;
    S.period=e.target.dataset.v;
-   renderScores(base(),chartRange());
+   extras?.renderScores(base(),chartRange());
  };
  for(const id of ['panel','horizon'])$(id).onclick=e=>{
    const v=e.target.dataset.v;if(!v)return;stop();
