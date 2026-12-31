@@ -1,6 +1,6 @@
-import {$,state as S,stamp,finite,fmt,tabs,esc,key,color,names,path,clamp,ticks,hour,focusLines,forecastTypes,defaultLines,errorDefaults} from './shared.js?v=29';
-import {forecastAxis,markTimes} from './forecast-axis.js?v=29';
-import {pointReadout} from './point-readout.js?v=29';
+import {$,state as S,stamp,finite,fmt,tabs,esc,key,color,names,path,clamp,ticks,hour,focusLines,forecastTypes,defaultLines,errorDefaults} from './shared.js?v=30';
+import {forecastAxis,markTimes} from './forecast-axis.js?v=30';
+import {pointReadout} from './point-readout.js?v=30';
 import {MAX_LEAD,hoursIn} from './core/horizon.mjs';
 const titles={us:'US AQI',cn:'China AQI',wind:'Wind speed, m/s'};
 const overlays=['#994862','#437576','#7259a1','#80662a','#5a809e'];
@@ -233,7 +233,7 @@ function stationOptions(){
  $('stationOptions').innerHTML=S.data==='replay'?'Station overlays are unavailable for archived readings.':Object.entries(S.places).filter(([id,p])=>(id+' '+p[0]).toLowerCase().includes(q)&&S.points.has(id)).sort(([k],[j])=>Number(S.stations.has(j))-Number(S.stations.has(k))).map(([id,p])=>'<label><input type="checkbox" data-site="'+esc(id)+'" '+(S.stations.has(id)?'checked':'')+'>'+esc(p[0])+' <small>'+esc(id)+'</small></label>').join('');
 }
 export function setupCharts(){
- for(const id of ['errorLead','errorScale'])$(id).onclick=e=>{
+ for(const id of Object.keys(errorDefaults))$(id).onclick=e=>{
    if(!e.target.dataset.v)return;
    S[id]=e.target.dataset.v;
    extras?.renderScores(base(),chartRange());

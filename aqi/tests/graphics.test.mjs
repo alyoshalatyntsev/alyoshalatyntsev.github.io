@@ -49,6 +49,30 @@ test('exclude incomplete regional samples and group failed requests',()=>{
 
 import {penalties,weekly,scale} from '../core/errors.mjs';
 import {errorLogAxis} from '../forecast-axis.js';
+import {errorSeries} from '../timelines.js';
+import {errorDefaults} from '../shared.js';
+test('switching between hourly and rolling errors keeps the selected lead and the full history',()=>{
+ assert.deepEqual(errorDefaults,{errorPeriod:'week',errorLead:'7',errorScale:'linear'});
+ const board={runs:{},city:{[h-1]:{us:0},[h]:{us:0}}};
+ const range={start:h,cutoff:h};
+ for(const lead of [7,24,48]){
+   for(const t of [h-1,h]){
+     const net=Array(49).fill(null);
+     net[lead]=t===h?50:0;
+     board.runs[t-lead]={fc:{net}};
+   }
+ }
+ for(const lead of [7,24,48]){
+   const score=(9/scale(lead))**2;
+   const [mean]=errorSeries(board,range,lead,true);
+   assert.equal(mean.matches,2);
+   assert.deepEqual(mean.points.at(-1),[h,score/2]);
+   const [hourly]=errorSeries(board,range,lead,false);
+   assert.equal(hourly.matches,undefined);
+   assert.deepEqual(hourly.points,[[h-1,0],[h,score]]);
+   assert.deepEqual(errorSeries(board,range,lead,true)[0].points,mean.points);
+ }
+});
 test('relative errors use only the selected forecast lead and default to seven hours',()=>{
  const board={runs:{},city:{[h]:{us:0},[h+1]:{us:null}}};
  for(const [lead,value] of [[1,0],[7,50],[24,25],[48,0]]){

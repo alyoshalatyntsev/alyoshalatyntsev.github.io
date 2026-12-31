@@ -1,4 +1,4 @@
-import {day,clock,clamp} from './shared.js?v=29';
+import {day,clock,clamp} from './shared.js?v=30';
 import {trackTimeMarkers} from './core/time-markers.mjs';
 
 export function errorLogAxis(values,top,bottom){

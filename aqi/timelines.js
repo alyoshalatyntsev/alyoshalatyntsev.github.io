@@ -1,8 +1,8 @@
-import {$,state as S,day,clock,stamp,finite,fmt,esc,key,color,names,path,clamp,ticks,focusLines,hour,forecastTypes} from './shared.js?v=29';
+import {$,state as S,day,clock,stamp,finite,fmt,esc,key,color,names,path,clamp,ticks,focusLines,hour,forecastTypes} from './shared.js?v=30';
 import {drivers,failedFeeds} from './core/graphics.mjs?v=23';
 import {penalties,weekly,WEEK} from './core/errors.mjs?v=29';
-import {forecastAxis,markTimes,errorLogAxis} from './forecast-axis.js?v=29';
-import {pointReadout} from './point-readout.js?v=29';
+import {forecastAxis,markTimes,errorLogAxis} from './forecast-axis.js?v=30';
+import {pointReadout} from './point-readout.js?v=30';
 
 const hidden=new Set(['cams','tianqi','caiyun'].map(id=>'performance-'+id));
 const values=row=>Object.entries(row).filter(([,v])=>finite(v)).map(([t,v])=>[+t,v]);
@@ -127,23 +127,29 @@ function timeline(id,group,series,range,baseline,empty,{short=false,log=false}={
 }
 
 const comparisons=new WeakMap();
-export function performanceChart(board,range,lead,log){
+export function errorSeries(board,range,lead,averaged){
   if(!comparisons.has(board))comparisons.set(board,new Map());
   const byLead=comparisons.get(board);
   if(!byLead.has(lead)){
     const models=[...forecastTypes.us,...forecastTypes.cn];
     const lines=models.map(id=>{
       const scores=penalties(board,id,lead),counts={};
-      return {id,name:names(id),ink:color(id),points:values(weekly(scores,counts)),counts,bold:id==='net'};
+      return {id,name:names(id),ink:color(id),points:values(scores),week:values(weekly(scores,counts)),counts,bold:id==='net'};
     }).filter(s=>s.points.length);
     byLead.set(lead,lines);
   }
-  const lines=byLead.get(lead).map(s=>{
-    const last=s.points.findLast(([h])=>h>=range.start&&h<=range.cutoff);
-    return {...s,matches:last&&s.counts[last[0]]};
+  const series=byLead.get(lead);
+  if(!averaged)return series;
+  return series.map(s=>{
+    const last=s.week.findLast(([h])=>h>=range.start&&h<=range.cutoff);
+    return {...s,points:s.week,matches:last&&s.counts[last[0]]};
   });
+}
+
+export function performanceChart(board,range,{lead,averaged,log}){
+  const lines=errorSeries(board,range,lead,averaged);
   legend('performance',lines,()=>{
-    $('weekNote').hidden=!lines.some(s=>s.matches<WEEK&&!hidden.has('performance-'+s.id));
+    $('weekNote').hidden=!averaged||!lines.some(s=>s.matches<WEEK&&!hidden.has('performance-'+s.id));
     timeline('errorPlot','performance',lines,range,1,'No matched '+lead+'-hour forecasts in this interval.',{log});
   });
 }

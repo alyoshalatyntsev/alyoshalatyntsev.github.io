@@ -1,4 +1,4 @@
-import {esc,stamp} from './shared.js?v=29';
+import {esc,stamp} from './shared.js?v=30';
 
 // Keep the plot and the controls below it stationary while inspecting points.
 export function pointReadout(plot){
