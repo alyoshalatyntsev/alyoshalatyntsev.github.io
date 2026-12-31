@@ -1,6 +1,6 @@
-import {$,state as S,stamp,day,clock,hour,get} from './shared.js?v=20';
+import {$,state as S,stamp,day,clock,hour,get} from './shared.js?v=29';
 import {latest,savedChart,rememberChart,validChart,covers,inputReport,readIssue} from './data.js?v=28';
-import {setupCharts,renderChart,renderSecondary,lineOptions} from './charts.js?v=28';
+import {setupCharts,renderChart,renderSecondary,lineOptions} from './charts.js?v=29';
 import {MAX_LEAD,hoursIn} from './core/horizon.mjs';
 
 let refreshing=false,details,detailsRequest,displayHour;
@@ -82,7 +82,7 @@ function showFirst(chart){
 }
 
 function loadDetails(){
- return detailsRequest??=import('./details.js?v=28').catch(()=>null);
+ return detailsRequest??=import('./details.js?v=29').catch(()=>null);
 }
 async function replay(){
  const {us}=await import('./core/model.mjs');

@@ -61,5 +61,6 @@ export const pair=(a,b)=>'<div class="kv"><span>'+esc(a)+'</span><b>'+esc(b)+'</
 export const path=(p,X,Y)=>p.map(([x,y],i)=>((i&&x-p[i-1][0]<=1.001)?'L':'M')+X(x).toFixed(1)+' '+Y(y).toFixed(1)).join('');
 export const clamp=(n,lo,hi)=>Math.min(Math.max(n,lo),hi);
 export function ticks(max){const r=max/5,n=10**Math.floor(Math.log10(Math.max(.01,r)));return n*([1,1.5,2,2.5,3,4,5,6,8,10].find(d=>d*n>=r)??10)}
-export const state={data:'live',panel:'us',horizon:'24',duration:72,selected:defaultLines(),stations:new Set(),period:'hourly'};
+export const errorDefaults={errorLead:'7',errorScale:'linear'};
+export const state={data:'live',panel:'us',horizon:'24',duration:72,selected:defaultLines(),stations:new Set(),...errorDefaults};
 

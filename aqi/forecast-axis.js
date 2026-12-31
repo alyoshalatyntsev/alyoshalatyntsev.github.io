@@ -1,5 +1,22 @@
-import {day,clock,clamp} from './shared.js?v=20';
+import {day,clock,clamp} from './shared.js?v=29';
 import {trackTimeMarkers} from './core/time-markers.mjs';
+
+export function errorLogAxis(values,top,bottom){
+  // Bound the visible scores and the reference at 1 by the nearest grid lines.
+  const min=Math.min(1,...values.filter(v=>v>0)),max=Math.max(1,...values);
+  const high=Math.ceil(Math.log10(max)),low=Math.min(high-1,Math.floor(Math.log10(min)));
+  const grid=[],steps=high-low<=3?[1,2,5]:[1];
+  for(let i=low;i<high;i++)for(const step of steps)grid.push(step*10**i);
+  grid.push(10**high);
+  while(grid.length>3&&grid[1]<=min)grid.shift();
+  while(grid.length>3&&grid.at(-2)>=max)grid.pop();
+  // Show exact zeros in a separate row below the logarithmic range.
+  const lower=Math.log10(grid[0]),upper=Math.log10(grid.at(-1));
+  const zero=values.includes(0),base=zero?bottom-22:bottom;
+  if(zero)grid.unshift(0);
+  const Y=v=>v===0?bottom:base-(base-top)*(Math.log10(v)-lower)/(upper-lower);
+  return {Y,grid};
+}
 
 // Every plot controlled by the two handles uses this same Beijing time scale.
 export function forecastAxis({start,cutoff,end,forecastEnd=end},width,bottom){

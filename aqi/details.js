@@ -1,13 +1,13 @@
-import {$,state as S,fmt,stamp,esc,hour,get,options} from './shared.js?v=20';
+import {$,state as S,fmt,stamp,esc,hour,get,options} from './shared.js?v=29';
 import {HIDDEN,SECOND,readout,us} from './core/model.mjs?v=28';
 import {hoursIn} from './core/horizon.mjs';
 import {PLACES} from './core/places.mjs';
 import {readIssue,inputReport} from './data.js?v=28';
 import {inputCoverage} from './core/input-coverage.mjs?v=28';
 export {inputCoverage};
-import {issueCharts} from './timelines.js?v=28';
-import {renderAtlas} from './maps.js?v=28';
-export {renderScores} from './accuracy.js?v=28';
+import {issueCharts} from './timelines.js?v=29';
+import {renderAtlas} from './maps.js?v=29';
+export {renderScores} from './accuracy.js?v=29';
 export {issueCharts,us};
 export {chartSnapshot} from './core/chart.mjs?v=26';
 let rawURL;

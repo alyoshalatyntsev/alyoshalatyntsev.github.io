@@ -12,14 +12,14 @@ window.firstAQI=fetch('https://raw.githubusercontent.com/alyoshalatyntsev/alyosh
   .then(response=>response.ok?response.json():null).catch(()=>null);
 </script>
 <link rel="stylesheet" href="./style.css?v=28">
-<link rel="modulepreload" href="./shared.js?v=20">
+<link rel="modulepreload" href="./shared.js?v=29">
 <link rel="modulepreload" href="./core/horizon.mjs">
 <link rel="modulepreload" href="./data.js?v=28">
-<link rel="modulepreload" href="./charts.js?v=28">
-<link rel="modulepreload" href="./forecast-axis.js?v=22">
+<link rel="modulepreload" href="./charts.js?v=29">
+<link rel="modulepreload" href="./forecast-axis.js?v=29">
 <link rel="modulepreload" href="./core/time-markers.mjs">
-<link rel="modulepreload" href="./point-readout.js?v=20">
-<script type="module" src="./main.js?v=28"></script>
+<link rel="modulepreload" href="./point-readout.js?v=29">
+<script type="module" src="./main.js?v=29"></script>
 </head>
 <body>
 <main class="wrap">
@@ -63,15 +63,18 @@ window.firstAQI=fetch('https://raw.githubusercontent.com/alyoshalatyntsev/alyosh
 <p id="horizonNote" class="note" hidden></p>
 <section id="accuracy" aria-labelledby="errorsTitle" hidden>
 <div class="heading">
-<h2 id="errorsTitle">Errors</h2>
-<div class="tabs" id="errorPeriod" role="group" aria-label="Error averaging"><button data-v="hourly">Hourly</button><button data-v="week">7-day average</button></div>
+<h2 id="errorsTitle">Errors (7-day rolling average)</h2>
+<div class="tools">
+<div class="tabs" id="errorLead" role="group" aria-label="Forecast lead time for errors"><button data-v="7">7 h</button><button data-v="24">24 h</button><button data-v="48">48 h</button></div>
+<div class="tabs" id="errorScale" role="group" aria-label="Error axis scale"><button data-v="linear">Linear</button><button data-v="log">Log</button></div>
+</div>
 </div>
 <div class="legend switches" id="performanceKeys"></div>
-<div class="plot" id="errorPlot" aria-label="Hourly forecast error relative to reference"></div>
+<div class="plot" id="errorPlot"></div>
 <p class="note" id="weekNote" hidden>Partial week. Counts show matched hours out of 168 at the last point of each line.</p>
 <details><summary>How errors are calculated</summary>
-<p class="note prose">Lower is better. A score of 1 matches the reference error. Each hourly score uses forecasts made 1–12 hours earlier. We convert the forecast and observation to equivalent PM₂.₅, divide the difference by the reference error for that lead and square it. We average the available scores within 1–6 and 7–12 hours, then weight each available band equally.</p>
-<p class="note prose">Caiyun and 2345 Tianqi are scored against Beijing’s China AQI. The other models, including IQAir, are scored against Beijing’s hourly PM₂.₅ converted to US AQI. Each seven-day average uses all matched hours in the 168 hours ending at that point. Missing hours are skipped.</p>
+<p class="note prose">Lower is better. A score of 1 matches the reference error. Each reading is compared with the forecast issued exactly 7, 24 or 48 hours earlier, depending on the selected lead time. Each point averages the matched scores over the 168 hours ending at that point. Missing hours are skipped.</p>
+<p class="note prose">Caiyun and 2345 Tianqi are scored against Beijing’s China AQI. The other models, including IQAir, are scored against Beijing’s hourly PM₂.₅ converted to US AQI. We convert the forecast and observation to equivalent PM₂.₅, divide the difference by the reference error for that lead and square it.</p>
 <p class="note prose">In the archive, Astra 3 and Upwind were run retrospectively. Other forecasts were recorded at the time.</p>
 </details>
 </section>

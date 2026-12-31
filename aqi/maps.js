@@ -1,4 +1,4 @@
-import {$,state as S,hour,finite,fmt,day,stamp,esc,clamp,get} from './shared.js?v=20';
+import {$,state as S,hour,finite,fmt,day,stamp,esc,clamp,get} from './shared.js?v=29';
 import {xy} from './core/model.mjs?v=28';
 import {hoursIn} from './core/horizon.mjs';
 import {levels,cellsAt,windsAt,compareHours,voronoi,mixingHeight} from './core/wind.mjs?v=28';

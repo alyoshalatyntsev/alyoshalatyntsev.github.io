@@ -58,7 +58,10 @@ test('IQAir observations and forecasts survive the rolling index and score only 
   assert.equal(board.runs[h].fc.iqair[1],71);
   assert.deepEqual(penalties(board,'iqair'),{});
   board.city[h+1]={us:71,iqair:79};
-  assert.deepEqual(penalties(board,'iqair'),{[h+1]:0});
+  assert.deepEqual(penalties(board,'iqair',1),{[h+1]:0});
+  assert.deepEqual(penalties(board,'iqair'),{});
+  board.city[h+7]={us:77,iqair:79};
+  assert.deepEqual(penalties(board,'iqair'),{[h+7]:0});
   const outage=await collect((h+1)*HOUR,fail,board,async()=>{throw Error('Unavailable')});
   assert.equal(outage.status.IQAir.ok,false);
   assert.equal(outage.fc.iqair,undefined);

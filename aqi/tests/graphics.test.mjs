@@ -48,15 +48,48 @@ test('exclude incomplete regional samples and group failed requests',()=>{
 });
 
 import {penalties,weekly,scale} from '../core/errors.mjs';
-test('relative errors weight the two lead bands equally, leaving missing targets out',()=>{
- const runs={};
- for(let i=1;i<=7;i++){
-   const fc={net:[]};fc.net[i]=i===7?50:0;
-   runs[h-i]={fc};
+import {errorLogAxis} from '../forecast-axis.js';
+test('relative errors use only the selected forecast lead and default to seven hours',()=>{
+ const board={runs:{},city:{[h]:{us:0},[h+1]:{us:null}}};
+ for(const [lead,value] of [[1,0],[7,50],[24,25],[48,0]]){
+   const net=Array(49).fill(null);
+   net[lead]=value;
+   board.runs[h-lead]={fc:{net}};
  }
- assert.equal(scale(1),4.2);assert.equal(scale(9),19.4);
- const p=penalties({runs,city:{[h]:{us:0},[h+1]:{us:null}}},'net');
- assert.equal(p[h],(9/scale(7))**2/2);assert.equal(p[h+1],undefined);
+ assert.deepEqual([1,7,9,24,48].map(scale),[4.2,17.4,19.4,26.7,29.3]);
+ assert.deepEqual(penalties(board,'net'),{[h]:(9/17.4)**2});
+ assert.deepEqual(penalties(board,'net',24),{[h]:(4.5/26.7)**2});
+ assert.deepEqual(penalties(board,'net',48),{[h]:0});
+ board.runs[h-48].fc.net[48]=null;
+ assert.deepEqual(penalties(board,'net',48),{});
+});
+test('rolling errors use exactly the last 168 observation hours at each lead',()=>{
+ for(const [lead,ref] of [[7,17.4],[24,26.7],[48,29.3]]){
+   const board={runs:{},city:{}};
+   for(let t=h-168;t<=h;t++){
+     board.city[t]={us:0};
+     const net=Array(lead+1).fill(null);
+     net[lead]=t===h-168?500:t===h?50:0;
+     board.runs[t-lead]={fc:{net}};
+   }
+   delete board.runs[h-lead-2];
+   const counts={},mean=weekly(penalties(board,'net',lead),counts);
+   assert.equal(counts[h],167);
+   assert.equal(mean[h],(9/ref)**2/167);
+ }
+});
+test('log scale positions powers of ten evenly and keeps zero separate',()=>{
+ const {Y,grid}=errorLogAxis([0,.001,.1,10],28,189);
+ assert.deepEqual(grid,[0,.001,.01,.1,1,10]);
+ assert.equal(Y(0),189);
+ assert.ok(Y(0)>Y(.001));
+ assert.equal(Y(10),28);
+ assert.ok(Math.abs(Y(.01)-Y(.1)-(Y(.1)-Y(1)))<1e-10);
+ for(const values of [[0],[1],[.05],[8]]){
+   const axis=errorLogAxis(values,28,189);
+   assert.ok(axis.grid.includes(1));
+   assert.ok([...values,...axis.grid].every(v=>axis.Y(v)>=28&&axis.Y(v)<=189));
+ }
 });
 test('seven-day mean includes the first match and counts only matched hours in the last week',()=>{
  const scores=Object.fromEntries(Array.from({length:169},(_,t)=>[t,1]));
@@ -70,12 +103,13 @@ test('seven-day mean includes the first match and counts only matched hours in t
  assert.equal(weekly(scores)[211],211/168);
  delete scores[180];assert.equal(weekly(scores)[180],undefined);
  assert.deepEqual(weekly({}),{});
+ assert.equal(weekly({1:.1,2:.2,3:0,170:0})[170],0);
  const sparse={};
  assert.deepEqual(weekly({1:0,2:null,3:NaN,168:2,169:4,500:7},sparse),{1:0,168:1,169:3,500:7});
  assert.deepEqual(sparse,{1:1,168:2,169:2,500:1});
 });
 test('China AQI forecasts are scored against the reported China index',()=>{
  const runs={[h-1]:{fc:{caiyun:[null,50],tianqi:[null,100]}}},city={[h]:{us:20,cn:50}};
- assert.equal(penalties({runs,city},'caiyun')[h],0);
- assert.equal(penalties({runs,city},'tianqi')[h],(25/4.2)**2);
+ assert.equal(penalties({runs,city},'caiyun',1)[h],0);
+ assert.equal(penalties({runs,city},'tianqi',1)[h],(25/4.2)**2);
 });

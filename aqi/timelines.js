@@ -1,8 +1,8 @@
-import {$,state as S,day,clock,stamp,finite,fmt,esc,key,color,names,path,clamp,ticks,focusLines,hour,forecastTypes} from './shared.js?v=20';
+import {$,state as S,day,clock,stamp,finite,fmt,esc,key,color,names,path,clamp,ticks,focusLines,hour,forecastTypes} from './shared.js?v=29';
 import {drivers,failedFeeds} from './core/graphics.mjs?v=23';
-import {penalties,weekly,WEEK} from './core/errors.mjs?v=28';
-import {forecastAxis,markTimes} from './forecast-axis.js?v=22';
-import {pointReadout} from './point-readout.js?v=20';
+import {penalties,weekly,WEEK} from './core/errors.mjs?v=29';
+import {forecastAxis,markTimes,errorLogAxis} from './forecast-axis.js?v=29';
+import {pointReadout} from './point-readout.js?v=29';
 
 const hidden=new Set(['cams','tianqi','caiyun'].map(id=>'performance-'+id));
 const values=row=>Object.entries(row).filter(([,v])=>finite(v)).map(([t,v])=>[+t,v]);
@@ -27,7 +27,14 @@ function legend(group,series,draw){
   draw();
 }
 
-function timeline(id,group,series,range,baseline,empty,short=false){
+function linearAxis(max,top,bottom,short){
+  const step=short?Math.max(1,Math.ceil(max/3)):ticks(max);
+  const count=Math.ceil(max/step),ceiling=count*step;
+  const Y=v=>bottom-(bottom-top)*v/ceiling;
+  return {Y,grid:Array.from({length:count+1},(_,i)=>i*step)};
+}
+
+function timeline(id,group,series,range,baseline,empty,{short=false,log=false}={}){
   const el=$(id),label=el.getAttribute('aria-label');
   const {start,end,cutoff}=range,last=cutoff??end;
   const data=series.filter(s=>!hidden.has(group+'-'+s.id)).map(s=>({...s,points:s.points.filter(([h])=>h>=start&&h<=last)}));
@@ -46,15 +53,14 @@ function timeline(id,group,series,range,baseline,empty,short=false){
     el.removeAttribute('tabindex');
     return;
   }
-  const max=Math.max(baseline,1,...all),step=short?Math.max(1,Math.ceil(max/3)):ticks(max);
+  const max=Math.max(baseline,1,...all);
   const left=axis?.left??(max>=1000?52:36),right=axis?.right??w-26,top=axis?.top??16;
-  const ceiling=Math.ceil(max/step)*step;
-  const X=axis?.X??(t=>left+(right-left)*(t-start)/(end-start)),Y=y=>b-(b-top)*y/ceiling;
+  const X=axis?.X??(t=>left+(right-left)*(t-start)/(end-start));
+  const {Y,grid}=log?errorLogAxis(all,top,b):linearAxis(max,top,b,short);
   const text=(x,y,t,align='middle')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+align+'">'+t+'</text>';
-  for(let i=0;i*step<=ceiling+.0001;i++){
-    const v=i*step;
-    svg+='<path d="M'+left+' '+Y(v)+'H'+right+'" stroke="'+(i?'#dce4e9':'#8798a4')+'" stroke-dasharray="3 3"/>';
-    if(!baseline||Math.abs(Y(v)-Y(baseline))>14)svg+=text(left-7,Y(v)+4,fmt(v,2),'end');
+  for(const v of grid){
+    svg+='<path d="M'+left+' '+Y(v)+'H'+right+'" stroke="'+(v?'#dce4e9':'#8798a4')+'" stroke-dasharray="3 3"/>';
+    if(!baseline||Math.abs(Y(v)-Y(baseline))>14)svg+=text(left-7,Y(v)+4,v>0&&v<.01?v.toExponential(0):fmt(v,2),'end');
   }
   if(baseline)svg+='<path d="M'+left+' '+Y(baseline)+'H'+right+'" stroke="#8c959b" stroke-dasharray="6 4"/>'+text(left-7,Y(baseline)+4,baseline,'end');
   if(axis)svg+=axis.labels;
@@ -66,11 +72,12 @@ function timeline(id,group,series,range,baseline,empty,short=false){
   }
   const lookup=new Map();
   for(const s of data){
-    const pts=s.points;
+    const pts=s.points,line=log?pts.filter(([,v])=>v>0):pts;
     svg+='<g data-series="'+s.id+'">';
-    if(!s.dots)svg+='<path d="'+path(pts,X,Y)+'" fill="none" stroke="'+s.ink+'" stroke-width="'+(s.bold?2.7:1.75)+'" stroke-linejoin="round" stroke-dasharray="'+(s.dash?'6 4':'none')+'"/>';
+    if(!s.dots)svg+='<path d="'+path(line,X,Y)+'" fill="none" stroke="'+s.ink+'" stroke-width="'+(s.bold?2.7:1.75)+'" stroke-linejoin="round" stroke-dasharray="'+(s.dash?'6 4':'none')+'"/>';
     pts.forEach(([t,v],i)=>{
-      if(s.dots||!pts[i+1]||t-pts[i-1]?.[0]>1||pts[i+1][0]-t>1||pts.length<10)
+      const byZero=log&&(v===0||pts[i-1]?.[1]===0||pts[i+1]?.[1]===0);
+      if(s.dots||byZero||!pts[i+1]||t-pts[i-1]?.[0]>1||pts[i+1][0]-t>1||pts.length<10)
         svg+='<circle cx="'+X(t)+'" cy="'+Y(v)+'" r="'+(s.dots?4:2.8)+'" stroke="white" stroke-width=".7" fill="'+s.ink+'"/>';
       if(!lookup.has(t))lookup.set(t,[]);
       lookup.get(t).push([s,v]);
@@ -101,7 +108,7 @@ function timeline(id,group,series,range,baseline,empty,short=false){
     const first=rows[0];
     cross.innerHTML='<path d="M'+X(t)+' '+top+'V'+b+'" stroke="#718890" stroke-dasharray="3 3"/>'+
       (first?'<circle cx="'+X(t)+'" cy="'+Y(first[1])+'" r="4" fill="'+first[0].ink+'" stroke="white" stroke-width="1.5"/>':'');
-    readout.show(t,rows.map(([s,v])=>({ink:s.ink,label:s.name,value:fmt(v,2)+
+    readout.show(t,rows.map(([s,v])=>({ink:s.ink,label:s.name,value:(s.counts&&v>0&&v<.01?v.toPrecision(2):fmt(v,2))+
       (s.matches?' · '+s.counts[t]+'/'+WEEK+' h':'')})));
   }
   el.onpointerleave=e=>{if(e.pointerType!=='touch')clear()};
@@ -120,23 +127,24 @@ function timeline(id,group,series,range,baseline,empty,short=false){
 }
 
 const comparisons=new WeakMap();
-export function performanceChart(board,averaged,range){
-  if(!comparisons.has(board)){
+export function performanceChart(board,range,lead,log){
+  if(!comparisons.has(board))comparisons.set(board,new Map());
+  const byLead=comparisons.get(board);
+  if(!byLead.has(lead)){
     const models=[...forecastTypes.us,...forecastTypes.cn];
     const lines=models.map(id=>{
-      const scores=penalties(board,id),counts={};
-      return {id,name:names(id),ink:color(id),points:values(scores),week:values(weekly(scores,counts)),counts,bold:id==='net'};
+      const scores=penalties(board,id,lead),counts={};
+      return {id,name:names(id),ink:color(id),points:values(weekly(scores,counts)),counts,bold:id==='net'};
     }).filter(s=>s.points.length);
-    comparisons.set(board,lines);
+    byLead.set(lead,lines);
   }
-  const series=comparisons.get(board);
-  const lines=averaged?series.map(s=>{
-    const last=s.week.findLast(([h])=>h>=range.start&&h<=range.cutoff);
-    return {...s,points:s.week,matches:last&&s.counts[last[0]]};
-  }):series;
+  const lines=byLead.get(lead).map(s=>{
+    const last=s.points.findLast(([h])=>h>=range.start&&h<=range.cutoff);
+    return {...s,matches:last&&s.counts[last[0]]};
+  });
   legend('performance',lines,()=>{
     $('weekNote').hidden=!lines.some(s=>s.matches<WEEK&&!hidden.has('performance-'+s.id));
-    timeline('errorPlot','performance',lines,range,1,'No matched forecasts in this interval.');
+    timeline('errorPlot','performance',lines,range,1,'No matched '+lead+'-hour forecasts in this interval.',{log});
   });
 }
 
@@ -179,5 +187,5 @@ export function issueCharts(){
   $('failureSummary').textContent=failed+' of '+results.length+' requests failed in this run.'+
     (!counts.length&&n>1?' No failures in the last '+n+' saved runs.':'');
   $('failurePlot').hidden=$('failuresKeys').hidden=!counts.length;
-  if(counts.length)legend('failures',counts,()=>timeline('failurePlot','failures',counts,{start:Math.min(end-3,+Object.keys(errors)[0]),end},0,'No saved collection results.',true));
+  if(counts.length)legend('failures',counts,()=>timeline('failurePlot','failures',counts,{start:Math.min(end-3,+Object.keys(errors)[0]),end},0,'No saved collection results.',{short:true}));
 }
