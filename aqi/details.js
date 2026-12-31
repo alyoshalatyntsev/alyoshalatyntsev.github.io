@@ -1,12 +1,12 @@
 import {$,state as S,fmt,stamp,esc,hour,get,options} from './shared.js?v=20';
 import {HIDDEN,SECOND,readout,us} from './core/model.mjs';
 import {PLACES} from './core/places.mjs';
-import {readIssue} from './data.js?v=24';
+import {readIssue,inputReport} from './data.js?v=26';
 import {issueCharts} from './timelines.js?v=23';
 import {renderAtlas} from './maps.js?v=23';
 export {renderScores} from './accuracy.js?v=23';
 export {issueCharts,us};
-export {chartSnapshot} from './core/chart.mjs?v=25';
+export {chartSnapshot} from './core/chart.mjs?v=26';
 let rawURL;
 S.places=PLACES;
 
@@ -30,9 +30,9 @@ function sources(){
  $('satelliteCounts').hidden=!counts.length;
  $('satelliteCounts').textContent=counts.length?'Heat detections in the 7 days to '+stamp(r.heat.h)+' · '+
    counts.map(([sat,n])=>sat+' '+n.toLocaleString('en-US')).join(' · '):'';
- const missing=Object.entries(r.status).filter(([name,v])=>!v.ok&&!(name==='IQAir'&&late));
- $('missingFeeds').hidden=!missing.length;
- $('missingFeeds').textContent=missing.map(([name,v])=>name+' ('+v.reason+')').join(' · ');
+ const {count,label,items}=inputReport(S.new.runs[r.h],r.status);
+ $('missingFeeds').hidden=!count;
+ $('missingFeeds').textContent=count?label+' · '+items.map(([name,reason])=>name+' ('+reason+')').join(' · '):'';
 }
 function explain(){
  const h=Number($('explainHour').value);

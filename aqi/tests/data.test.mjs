@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {latest,readIssue,savedChart,rememberChart,validChart,covers} from '../data.js';
+import {latest,readIssue,savedChart,rememberChart,validChart,covers,inputReport} from '../data.js';
 import {chartSnapshot} from '../core/chart.mjs';
+import {merge} from '../core/archive.mjs';
 
 const h=Math.floor(Date.now()/3600000),at=h*3600000;
 const fc={net:Array(25).fill(101)};
@@ -117,4 +118,34 @@ test('a late measurement refreshes an already open chart without a new issue',as
   assert.deepEqual(result.board,updated);
   assert.equal((await latest(updated)).board,updated);
   assert.equal(calls.filter(p=>p.endsWith('board.json')).length,2);
+});
+
+test('only the current chart carries the missing input list and late IQAir is excluded',()=>{
+  const status={'Weather · profiles':{ok:false,reason:'Timeout'},'CAMS · Beijing':{ok:true},
+    IQAir:{ok:false,reason:'HTTP 503'},'FIRMS · MODIS':{ok:true,count:0}};
+  const old=merge(null,{...run,h:h-1,at:at-3600000,status});
+  const board=merge(old,{...run,status});
+  const chart=chartSnapshot(board),current=chart.runs[h];
+  assert.equal(chart.runs[h-1].inputs,undefined);
+  assert.deepEqual(inputReport(current),{count:2,label:'2 of 4 inputs missing',
+    items:[['Weather profiles for 13 cities','Request timed out'],['IQAir','HTTP 503']]});
+  current.iqairAt=at+300000;
+  assert.deepEqual(inputReport(current),{count:1,label:'1 of 4 inputs missing',
+    items:[['Weather profiles for 13 cities','Request timed out']]});
+  assert.deepEqual(inputReport(current,status),inputReport(current));
+  assert.equal(inputReport({failed:1,iqairAt:at}).count,0);
+  assert.equal(inputReport({failed:2,iqairAt:at}).label,'1 input missing');
+  assert.equal(inputReport({failed:0,mode:'partial'}).count,0);
+});
+
+test('an older issue uses the same download for map and input details, with retry on failure',async t=>{
+  let online=false;
+  const {calls}=simulate(t,()=>online?Response.json({...run,status:{IQAir:{ok:false,reason:'HTTP 503'}}}):fail());
+  await assert.rejects(readIssue(h));
+  online=true;
+  const start=calls.length;
+  const [detail,map]=await Promise.all([readIssue(h),readIssue(h)]);
+  assert.equal(calls.length-start,1);
+  assert.equal(detail,map);
+  assert.equal(inputReport({failed:1},detail.status).label,'1 of 1 inputs missing');
 });

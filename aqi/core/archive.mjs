@@ -5,6 +5,7 @@ import {drivers,failedFeeds} from './graphics.mjs';
 
 export const catalogue=Object.fromEntries(Object.entries(PLACES).map(([id,p])=>[id,p.slice(0,4)]));
 const limit=(dict,cut)=>Object.fromEntries(Object.entries(dict).filter(([h])=>Number(h)>=cut));
+const failedRequests=status=>Object.entries(status).filter(([,v])=>!v.ok).map(([name,v])=>[name,v.reason]);
 export function mergeReadings({city,lines},history){
   for(const [t,rows] of Object.entries(history)){
     const c=rows.c0;
@@ -31,7 +32,9 @@ export function merge(board,s){
     if(finite(a.ZBAA?.wind))(city[h]??={}).ground=a.ZBAA.wind;
   }
   if(finite(s.iqair?.us))(city[s.iqair.h]??={}).iqair=s.iqair.us;
-  runs[s.h]??={at:s.at,fc:s.fc,mode:s.mode,obsHour:s.obsHour,count:s.count,failed:Object.values(s.status).filter(x=>!x.ok).length,
+  const missing=failedRequests(s.status);
+  runs[s.h]??={at:s.at,fc:s.fc,mode:s.mode,obsHour:s.obsHour,count:s.count,failed:missing.length,
+    inputs:missing.length?{total:Object.keys(s.status).length,missing}:undefined,
     errors:failedFeeds(s.status)};
   const history=limit(board?.drivers||{},high-24*7);
   for(const [h,row] of Object.entries(drivers(s)))history[h]={...history[h],...row};
@@ -44,7 +47,7 @@ export function summary(s){
     profiles:Object.keys(s.profiles?.cities||{}).length,heat24h:s.fires?.length,
     heatWeek:s.heat&&{asOf:bjt(s.heat.h),radiusKm:s.heat.radiusKm,bySatellite:s.heat.counts,
       persistent:s.heat.sites.length,otherRepeat:s.heat.repeated?.length,missing:s.heat.missing},
-    missing:Object.entries(s.status).filter(([,v])=>!v.ok).map(([k,v])=>[k,v.reason])};
+    missing:failedRequests(s.status)};
 }
 export const runkey=h=>'issues/'+h;
 export async function publish(store,at=Date.now(),gather=collect){

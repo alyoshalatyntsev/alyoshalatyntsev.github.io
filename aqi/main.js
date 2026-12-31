@@ -1,11 +1,48 @@
 import {$,state as S,stamp,day,clock,hour,get} from './shared.js?v=20';
-import {latest,savedChart,rememberChart,validChart,covers} from './data.js?v=24';
+import {latest,savedChart,rememberChart,validChart,covers,inputReport,readIssue} from './data.js?v=26';
 import {setupCharts,renderChart,renderSecondary,lineOptions} from './charts.js?v=25';
 
 let refreshing=false,details,detailsRequest,displayHour;
 function notify(msg){$('notice').hidden=!msg;$('notice').textContent=msg}
+const inputNotice=$('inputNotice'),reasons=$('inputReasons');
+let inputAt,inputStatus;
+function showInputs(B,issue){
+ const run=B.runs[B.h];
+ if(inputAt!==run.at){
+   inputAt=run.at;
+   inputStatus=null;
+   inputNotice.open=false;
+ }
+ if(issue?.at===inputAt)inputStatus=issue.status;
+ const {count,label,items}=inputReport(run,inputStatus);
+ inputNotice.hidden=!count;
+ if(!count){inputNotice.open=false;reasons.replaceChildren();return}
+ $('inputCount').textContent=label;
+ if(!items){reasons.textContent='Loading input details…';return}
+ const list=document.createElement('ul');
+ for(const [name,reason] of items){
+   const row=document.createElement('li'),source=document.createElement('strong');
+   source.textContent=name;
+   row.append(source,' — '+reason);
+   list.append(row);
+ }
+ reasons.replaceChildren(list);
+}
+inputNotice.ontoggle=async()=>{
+ const B=S.new?.latest?S.new:S.live,at=inputAt;
+ if(!inputNotice.open||inputStatus||B.runs[B.h].inputs)return;
+ reasons.textContent='Loading input details…';
+ try{
+   const issue=await readIssue(B.h);
+   if(issue.at!==at)throw Error('Different forecast');
+   if(inputAt===at)showInputs(S.new?.latest?S.new:B,issue);
+ }catch{
+   if(inputAt===at&&!inputStatus)reasons.textContent='Could not load input details. Close and reopen to retry.';
+ }
+};
 function describe(B,health,backup){
  const run=B.runs[B.h],issued=stamp(run.at/hour),obs=run.obsHour;
+ showInputs(B,S.fresh);
  $('lastUpdated').hidden=!Number.isFinite(obs);
  if(Number.isFinite(obs))$('lastUpdated').textContent='last updated : '+day(obs)+', '+clock(obs);
  const age=(Date.now()-run.at)/hour,fail=health?.lastFailure;
@@ -13,8 +50,8 @@ function describe(B,health,backup){
   age>1.8?'The latest saved run is '+issued+'. Live data may be stale.':
   backup==='saved'?'Could not check for a new forecast. Showing the saved run from '+issued+'.':
   fail?.h>B.h?'The latest collection was incomplete. Showing the last successful issue.':
-  obs<B.h?'':
-  run.mode==='partial'||run.failed?'Some inputs are missing. See Data sources and units below.':'';
+  run.mode==='partial'&&run.count<50?'Only '+run.count+' locations reported PM₂.₅.':
+  run.mode==='partial'&&obs===B.h&&!run.fc.cams&&inputNotice.hidden?'The Beijing CAMS PM₂.₅ forecast is unavailable.':'';
  notify(message);
 }
 function reveal(keepPlot=false){
@@ -34,7 +71,7 @@ function showFirst(chart){
 }
 
 function loadDetails(){
- return detailsRequest??=import('./details.js?v=25').catch(()=>null);
+ return detailsRequest??=import('./details.js?v=26').catch(()=>null);
 }
 async function replay(){
  const {us}=await import('./core/model.mjs');
@@ -106,6 +143,7 @@ async function refresh(){
      if(!$('lines').hidden)lineOptions();
    }
    await details.showDetails(oldBoard,live?.issue,notify);
+   if(B&&S.fresh?.h===B.h)showInputs(B,S.fresh);
  }catch{
    $('loading').hidden=true;
    notify(S.live?'Could not load additional data. The forecast remains in view.':'Could not load the readings. Please reload the page.');

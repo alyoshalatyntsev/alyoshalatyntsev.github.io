@@ -13,6 +13,7 @@ export function chartSnapshot(board,archive={}){
     const {at,obsHour,iqairAt,readingsAt,mode,failed}=run;
     const {net,transport,iqair,flat,cams,tianqi,caiyun}=run.fc;
     runs[t]={at,obsHour,iqairAt,readingsAt,mode,failed,fc:{net,transport,iqair,flat,cams,tianqi,caiyun}};
+    if(t===h)Object.assign(runs[t],{inputs:run.inputs,count:run.count});
   }
   // The range controls can reserve the full span before older samples arrive.
   const origin=Math.min(h-1,archive.origin??h,...[board,archive].flatMap(b=>[

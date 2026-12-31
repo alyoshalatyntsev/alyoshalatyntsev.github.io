@@ -53,9 +53,36 @@ async function read(path, valid, version='') {
     return request(api+path+'?ref=aqi-data',{Accept:'application/vnd.github.raw+json'},valid,!!version,timeout);
   }
 }
+// Older chart files have only the failure count. The disclosure and the
+// map share a single download of the same immutable issue in that case.
+let lastIssue;
 export async function readIssue(h){
   if(!Number.isInteger(h))throw Error('Invalid issue hour');
-  return read('issues/'+h+'.json',s=>validIssue(s,h));
+  if(lastIssue?.h===h)return lastIssue.request;
+  const request=read('issues/'+h+'.json',s=>validIssue(s,h));
+  lastIssue={h,request};
+  try{return await request}
+  catch(error){if(lastIssue?.request===request)lastIssue=null;throw error}
+}
+
+function sourceName(name){
+  if(name==='Weather · profiles')return 'Weather profiles for 13 cities';
+  const files={china_cities:'City air quality',china_sites:'Station air quality',
+    beijing_all:'Beijing station readings',beijing_extra:'Additional Beijing readings'};
+  const match=/^(\w+) (\d{4})(\d{2})(\d{2})$/.exec(name);
+  if(match&&files[match[1]])return files[match[1]]+' · '+match[2]+'-'+match[3]+'-'+match[4];
+  return name.replace(/^FIRMS weekly · /,'Weekly heat detections · ').replace(/^FIRMS · /,'Heat detections · ');
+}
+
+export function inputReport(run,status){
+  const rows=status?Object.entries(status):null;
+  const total=rows?.length??run.inputs?.total;
+  const missing=rows?rows.filter(([,v])=>!v.ok).map(([name,v])=>[name,v.reason]):run.inputs?.missing;
+  const items=missing?.filter(([name])=>!(name==='IQAir'&&run.iqairAt))
+    .map(([name,reason])=>[sourceName(name),reason==='Timeout'?'Request timed out':reason||'No data returned']);
+  const count=items?.length??Math.max(0,(run.failed||0)-(run.iqairAt?1:0));
+  const label=total?count+' of '+total+' inputs missing':count+(count===1?' input missing':' inputs missing');
+  return {count,label,items};
 }
 
 function lastGood(now){

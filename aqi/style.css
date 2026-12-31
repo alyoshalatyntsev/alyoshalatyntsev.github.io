@@ -115,7 +115,14 @@ input[type=checkbox]{accent-color:var(--navy);min-height:0;width:17px;height:17p
 .dual input:is(:focus-visible,:active)::-webkit-slider-thumb{background-color:var(--navy);cursor:grabbing}
 .dual input:is(:focus-visible,:active)::-moz-range-thumb{background-color:var(--navy);cursor:grabbing}
 #loading{padding:30px 0;color:var(--grey)}
-#notice{background:#fff5df;padding:11px 15px;color:#764b13;font-size:.95rem;margin-top:16px;border-left:3px solid #c18130}
+#notice,#inputNotice{background:#fff5df;padding:11px 15px;color:#764b13;font-size:.95rem;margin-top:16px;border-left:3px solid #c18130}
+#inputNotice{padding:0;margin-bottom:0}
+#inputNotice summary{width:auto;padding:10px 15px;color:inherit;font-weight:600}
+#inputNotice summary:hover{text-decoration:underline}
+#inputNotice summary:focus-visible{outline:2px solid #008574;outline-offset:2px}
+#inputReasons{padding:0 15px 11px;font-size:.9rem;overflow-wrap:anywhere}
+#inputReasons ul{margin:0;padding-left:1.2rem}
+#inputReasons li+li{margin-top:5px}
 
 #missingFeeds{color:var(--orange)}
 .empty{padding:30px 0;color:var(--grey)}
