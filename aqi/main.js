@@ -1,6 +1,7 @@
 import {$,state as S,stamp,day,clock,hour,get} from './shared.js?v=20';
-import {latest,savedChart,rememberChart,validChart,covers,inputReport,readIssue} from './data.js?v=27';
-import {setupCharts,renderChart,renderSecondary,lineOptions} from './charts.js?v=25';
+import {latest,savedChart,rememberChart,validChart,covers,inputReport,readIssue} from './data.js?v=28';
+import {setupCharts,renderChart,renderSecondary,lineOptions} from './charts.js?v=28';
+import {MAX_LEAD,hoursIn} from './core/horizon.mjs';
 
 let refreshing=false,details,detailsRequest,displayHour;
 function notify(msg){$('notice').hidden=!msg;$('notice').textContent=msg}
@@ -43,7 +44,7 @@ inputNotice.ontoggle=async()=>{
  if(!inputNotice.open||coverage||B.runs[B.h].inputs?.coverage)return;
  if(!B.runs[B.h].inputs)reasons.textContent='Loading input details…';
  try{
-   const [issue,{inputCoverage}]=await Promise.all([readIssue(B.h),import('./core/input-coverage.mjs')]);
+   const [issue,{inputCoverage}]=await Promise.all([readIssue(B.h),import('./core/input-coverage.mjs?v=28')]);
    if(issue.at!==at)throw Error('Different forecast');
    if(inputAt===at)showInputs(S.new?.latest?S.new:B,issue,inputCoverage);
  }catch{
@@ -56,7 +57,7 @@ function describe(B,health,backup){
  $('lastUpdated').hidden=!Number.isFinite(obs);
  if(Number.isFinite(obs))$('lastUpdated').textContent='last updated : '+day(obs)+', '+clock(obs);
  const age=(Date.now()-run.at)/hour,fail=health?.lastFailure;
- const message=Date.now()/hour>=B.h+24?'This forecast has ended. The last run was '+issued+'.':
+ const message=Date.now()/hour>=B.h+hoursIn(run)?'This forecast has ended. The last run was '+issued+'.':
   age>1.8?'The latest saved run is '+issued+'. Live data may be stale.':
   backup==='saved'?'Could not check for a new forecast. Showing the saved run from '+issued+'.':
   fail?.h>B.h?'The latest collection was incomplete. Showing the last successful issue.':
@@ -81,7 +82,7 @@ function showFirst(chart){
 }
 
 function loadDetails(){
- return detailsRequest??=import('./details.js?v=27').catch(()=>null);
+ return detailsRequest??=import('./details.js?v=28').catch(()=>null);
 }
 async function replay(){
  const {us}=await import('./core/model.mjs');
@@ -109,7 +110,7 @@ function loadHistory(){
    if(!S.new?.latest)return;
    const start=S.cursor-S.duration;
    const fillsGaps=['runs','city'].some(k=>Object.keys(earlier[k]).some(t=>
-     t>=start&&t<=S.cursor+24&&!S.live[k][t]&&!S.new[k][t]));
+     t>=start&&t<=S.cursor+MAX_LEAD&&!S.live[k][t]&&!S.new[k][t]));
    S.live=withHistory(S.new,earlier);
    renderChart(!fillsGaps);
  }).catch(()=>{ /* The recent board remains usable by itself. */ });

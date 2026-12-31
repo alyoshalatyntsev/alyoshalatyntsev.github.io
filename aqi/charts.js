@@ -1,14 +1,15 @@
 import {$,state as S,stamp,finite,fmt,tabs,esc,key,color,names,path,clamp,ticks,hour,focusLines,forecastTypes,defaultLines} from './shared.js?v=20';
 import {forecastAxis,markTimes} from './forecast-axis.js?v=22';
 import {pointReadout} from './point-readout.js?v=20';
+import {MAX_LEAD,hoursIn} from './core/horizon.mjs';
 const titles={us:'US AQI',cn:'China AQI',wind:'Wind speed, m/s'};
 const overlays=['#994862','#437576','#7259a1','#80662a','#5a809e'];
 let timer,extras;
-const span=()=>S.horizon==='custom'?clamp(parseInt($('custom').value)||12,1,24):+S.horizon;
+const span=()=>S.horizon==='custom'?clamp(parseInt($('custom').value)||12,1,MAX_LEAD):+S.horizon;
 const base=()=>S.data==='live'?S.live:S.replay;
 const firstHour=()=>S.cursor-S.duration;
-// Keep the full day on the axes. The horizon only trims the forecast traces.
-const chartRange=()=>({start:firstHour(),cutoff:S.cursor,end:S.cursor+24,forecastEnd:S.cursor+span()});
+// Keep both days on the axes. Switching horizons only trims forecast traces.
+const chartRange=()=>({start:firstHour(),cutoff:S.cursor,end:S.cursor+MAX_LEAD,forecastEnd:S.cursor+span()});
 function syncTimeline(){
  const {runs,city,origin}=base(),hours=Object.keys(runs).map(Number);
  S.end=Math.max(...hours);
@@ -203,6 +204,9 @@ export function renderChart(keepPlot=false){
  $('customWrap').hidden=S.horizon!=='custom';
  syncTimeline();
  const range=chartRange();
+ const available=hoursIn(base().runs[S.cursor]);
+ $('horizonNote').hidden=!(S.panel==='us'&&S.selected.has('net')&&available>0&&available<span());
+ if(!$('horizonNote').hidden)$('horizonNote').textContent='This Astra 3 forecast covers '+available+' hours.';
  if(!keepPlot)renderPanel($('charts'),S.panel,range);
  if(extras)renderSecondary(extras);
 }

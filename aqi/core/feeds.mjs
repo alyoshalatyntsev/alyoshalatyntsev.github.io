@@ -1,6 +1,7 @@
 import {PLACES} from './places.mjs';
 import {airports,grids,profileCities,weather} from './input-coverage.mjs';
 import {predict,VERSION,finite,us,round} from './model.mjs';
+import {MAX_LEAD} from './horizon.mjs';
 import {heatSummary,heatDistance,heatRadiusKm,passTime} from './graphics.mjs';
 export {airports};
 
@@ -27,7 +28,7 @@ export function iqair(html,h){
     return d.getUTCMonth()===month&&d.getUTCDate()===+time[3]&&d.getUTCHours()===+time[1];
   });
   if(!finite(sourceHour))throw Error('Stale IQAir forecast');
-  const values=Array(25).fill(null),observed=safe(reading[1],0,500);
+  const values=Array(MAX_LEAD+1).fill(null),observed=safe(reading[1],0,500);
   let t=sourceHour;
   for(const [,label,value] of hourly.matchAll(/\b(Now|(?:[01]?\d|2[0-3]):00) (\d{1,3})\b/g)){
     if(label!=='Now'){
@@ -35,7 +36,7 @@ export function iqair(html,h){
       if(!gap||gap>6)throw Error('Unexpected IQAir hour');
       t+=gap;
     }
-    if(t>h+24)break;
+    if(t>h+MAX_LEAD)break;
     if(t>=h)values[t-h]=safe(value,0,500);
   }
   if(values.slice(1).filter(finite).length<12)throw Error('Incomplete IQAir forecast');
@@ -60,7 +61,7 @@ export function caiyun(data,h){
   if(!a?.brandInfo?.brands?.some(b=>b.brandId==='caiyun')||!Array.isArray(a.value))throw Error('Missing Caiyun data');
   const first=Date.parse(a.pubTime)/HOUR;
   if(!Number.isInteger(first)||first<h-2||first>h+2)throw Error('Stale Caiyun forecast');
-  const values=Array.from({length:25},(_,i)=>safe(a.value[h+i-first],0,500));
+  const values=Array.from({length:MAX_LEAD+1},(_,i)=>safe(a.value[h+i-first],0,500));
   if(values.slice(1).filter(finite).length<10)throw Error('Incomplete Caiyun forecast');
   return values;
 }
@@ -117,7 +118,7 @@ export async function readLateMeasurements(h,pull=fetch){
 function modelURL(ids,kind,full){
   const air=kind==='air', url=air?'https://air-quality-api.open-meteo.com/v1/air-quality':'https://api.open-meteo.com/v1/forecast';
   const params={latitude:ids.map(k=>PLACES[k][1]).join(','),longitude:ids.map(k=>PLACES[k][2]).join(','),
-    timeformat:'unixtime',past_hours:full?74:air?1:24,forecast_hours:26,hourly:Object.keys(columnsFor(kind)).join(',')};
+    timeformat:'unixtime',past_hours:full?74:air?1:24,forecast_hours:MAX_LEAD+2,hourly:Object.keys(columnsFor(kind)).join(',')};
   if(!air)params.wind_speed_unit='ms';
   return url+'?'+new URLSearchParams(params);
 }
@@ -133,7 +134,7 @@ export function readGrid(raw,s,ids,kind){
     for(const [src,k] of Object.entries(columns)){
       if(!Array.isArray(a[src]))continue;
       if(layer)units[k]=data.hourly_units?.[src];
-      g[k]=Array.from({length:25-start},(_,index)=>{
+      g[k]=Array.from({length:MAX_LEAD+1-start},(_,index)=>{
         const i=start+index;
         if(a.time[pos+i]!==3600*(s.h+i))return null;
         if(layer&&src.endsWith('_925hPa')&&!(asNumber(a.surface_pressure?.[pos+i])>925))return null;
@@ -184,10 +185,10 @@ export function tianqi(body,h){
   const hours=arr('hoursTxt48'),values=arr('hoursData48');
   const first=parseInt(hours[0],10),offset=(first-((h+8)%24)+27)%24-3;
   if(offset>2||values.length<24||hours.length!==values.length)throw Error('Missing or stale forecast');
-  const a=Array(25).fill(null);
+  const a=Array(MAX_LEAD+1).fill(null);
   for(let i=0;i<values.length;i++){
     const t=i+offset;
-    if(t>=0&&t<=24&&parseInt(hours[i],10)===(h+t+8)%24)a[t]=safe(values[i],1,500);
+    if(t>=0&&t<=MAX_LEAD&&parseInt(hours[i],10)===(h+t+8)%24)a[t]=safe(values[i],1,500);
   }
   if(a.filter(finite).length<10)throw Error('Incomplete forecast');
   return a;
@@ -273,11 +274,11 @@ export async function collect(at=Date.now(),pull=fetch,previous=null,loadIQAir){
   for(const type of ['weather','air']){
     for(const [area,ids] of Object.entries(grids)){
       queue((type==='air'?'CAMS':'Weather')+' · '+area,
-        modelURL(ids,type,ids.length===1),x=>readGrid(x,s,ids,type));
+        modelURL(ids,type,ids.length===1),x=>readGrid(x,s,ids,type),'json',25000);
     }
   }
   // An unavailable upper level must never prevent an ordinary wind forecast.
-  queue('Weather · profiles',modelURL(profileCities,'profile'),x=>readGrid(x,s,profileCities,'profile'));
+  queue('Weather · profiles',modelURL(profileCities,'profile'),x=>readGrid(x,s,profileCities,'profile'),'json',30000);
   queue('Airport observations','https://aviationweather.gov/api/data/metar?ids='+airports.join(',')+'&format=json&hours=76',r=>metar(r,s));
   queue('2345 Tianqi','https://tianqi.2345.com/air-54511.htm',t=>{
     s.fc.tianqi=tianqi(t,h);return {count:s.fc.tianqi.filter(finite).length,last:h}
@@ -324,9 +325,9 @@ export function finish(s,previous){
   const now=history[obsHour]||{};
   if(finite(obsHour)){
     const start=now.c0.pm;
-    fc.flat=Array(25).fill(us(start));
-    if(g.w100?.filter(finite).length>=19&&g.dir?.filter(finite).length>=19){
-      const result=predict({h,now,grid,past:history,age:h-obsHour});
+    fc.flat=Array(MAX_LEAD+1).fill(us(start));
+    const result=predict({h,now,grid,past:history,age:h-obsHour});
+    if(result){
       fc.net=result.net.map(us);fc.transport=result.transport.map(us);
       s.pmfc=result.net;s.detail=result.detail;
     }

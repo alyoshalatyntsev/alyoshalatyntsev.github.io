@@ -54,7 +54,7 @@ test('profiles align with the issue and skip missing hours and underground press
   assert.equal(s.profiles.start,h-24);
   assert.equal(s.profiles.units.temp2,'°C');
   const p=s.profiles.cities.c0;
-  assert.equal(p.temp2.length,49);
+  assert.equal(p.temp2.length,73);
   assert.deepEqual(p.temp2.slice(23,27),[0,1,2,null]);
   assert.deepEqual(p.w925.slice(23,27),[null,12,null,null]);
   assert.equal(p.temp120[24]-p.temp2[24],2);
@@ -99,6 +99,9 @@ test('new feeds refresh an older issue, survive outages and retry incomplete wee
   const prior={h:h-1,passes:{[h-25]:{field:88}}};
   const first=await gather(prior);
   assert.equal(first.fc.net.length,25);
+  const grids=requests.filter(u=>u.hostname.endsWith('open-meteo.com'));
+  assert.equal(grids.length,7);
+  assert.ok(grids.every(u=>Number(u.searchParams.get('forecast_hours'))>=49));
   assert.equal(first.status['Weather · profiles'].ok,false);
   assert.equal(first.profiles,undefined);
   assert.equal(first.fireRadiusKm,1000);

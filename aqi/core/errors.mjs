@@ -30,16 +30,18 @@ export function penalties({runs,city},model){
   return result;
 }
 
-// A trailing seven-day mean uses only available scores. No interpolation
-// across collection gaps and no observations from after the plotted hour.
-export function weekly(scores){
-  const times=Object.keys(scores).map(Number),out={};
-  if(!times.length)return out;
-  let n=0,total=0;
-  for(let t=times[0];t<=times.at(-1);t++){
-    if(valid(scores[t])){n++;total+=scores[t]}
-    if(valid(scores[t-168])){n--;total-=scores[t-168]}
-    if(t-times[0]>=167&&n>=126&&valid(scores[t]))out[t]=Math.max(0,total/n);
+// Every match has a mean, even the first one. Only matched hours produce
+// points. Missing hours neither add zeros nor extend the 168-hour window.
+export const WEEK=7*24;
+export function weekly(scores,counts={}){
+  const times=Object.keys(scores).map(Number).filter(t=>valid(scores[t])).sort((a,b)=>a-b),out={};
+  let first=0,total=0;
+  for(const [i,t] of times.entries()){
+    while(times[first]<=t-WEEK)total-=scores[times[first++]];
+    if(first===i)total=0;
+    total+=scores[t];
+    counts[t]=i-first+1;
+    out[t]=Math.max(0,total/counts[t]);
   }
   return out;
 }

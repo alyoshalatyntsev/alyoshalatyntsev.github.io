@@ -24,6 +24,7 @@ test('Tianqi midnight alignment preserves missing and zero placeholders',()=>{
   const vals=Array.from({length:48},(_,i)=>i);
   const a=tianqi('hoursTxt48='+JSON.stringify(vals.map(i=>''+((i+23)%24)))+'; hoursData48='+JSON.stringify(vals),h);
   assert.equal(a[0],1);assert.equal(a[24],25);
+  assert.equal(a[46],47);assert.equal(a[47],null);assert.equal(a[48],null);
 });
 test('24 independent hourly leads, no look-ahead and northerly source geometry',()=>{
   const s=example(),input={h,now:s.history[h],grid:s.grid,past:{}},a=predict(input);
@@ -37,6 +38,34 @@ test('24 independent hourly leads, no look-ahead and northerly source geometry',
 });
 test('loss of central weather prevents an issuance',()=>{
  const s=example();s.grid={};s.fc={};finish(s);assert.equal(s.mode,'weather missing');assert.equal(s.fc.net,undefined);
+});
+test('Astra 3 traces day two with fresh winds and weather, preserving every first-day forecast',()=>{
+  const s=example(),now=s.history[h],g=s.grid.c0;
+  const predictNow=()=>predict({h,now,grid:s.grid,past:{[h+30]:{c0:{pm:600}}}});
+  const original=predictNow();
+  for(const key in g)g[key]=Array(49).fill(g[key][0]);
+  const calm=predictNow();
+  assert.deepEqual(calm.net.slice(0,25),original.net);
+  assert.deepEqual(calm.transport.slice(0,25),original.transport);
+  assert.equal(calm.net.length,49);assert.equal(calm.detail.length,49);
+  assert.equal(calm.detail[48].y,2*calm.detail[24].y);
+  for(const k of ['dir','dir10'])g[k].fill(180,25);
+  g.pm.fill(102,25);
+  const reversed=predictNow();
+  assert.deepEqual(reversed.net.slice(0,25),original.net);
+  assert.notEqual(reversed.net[48],calm.net[48]);
+  assert.equal(Math.abs(reversed.detail[48].y),0);
+  assert.ok(reversed.net.every(Number.isFinite));
+  assert.equal(reversed.detail[48].inputs.north,-calm.detail[24].inputs.north);
+  g.rain=Array(49).fill(0);g.rain[1]=5;
+  const wet=predictNow();
+  assert.ok(wet.detail[24].inputs.rain>0);
+  assert.equal(wet.detail[25].inputs.rain,0);
+  assert.equal(wet.net[48],reversed.net[48]);
+  g.dir[48]=null;
+  assert.equal(predictNow().net.length,25);
+  g.dir[48]=180;g.w100.fill(null,25,31);
+  assert.equal(predictNow().net.length,25);
 });
 test('rolling data do not manufacture forecasts for missing hours or change issued curves',()=>{
  const a=example(),b=example(h+2);

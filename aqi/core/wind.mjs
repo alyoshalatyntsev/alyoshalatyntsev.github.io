@@ -1,4 +1,5 @@
-import {finite,us,clamp,VERSION} from './model.mjs?v=10';
+import {finite,us,clamp,VERSION} from './model.mjs?v=28';
+import {MAX_LEAD} from './horizon.mjs';
 import {PLACES} from './places.mjs';
 
 // Each speed/direction pair uses a meteorological FROM bearing in degrees.
@@ -16,7 +17,7 @@ function location(id){
 
 export function cellsAt(s,h){
   const lead=h-s.h,cells=[];
-  if(!Number.isInteger(lead)||Math.abs(lead)>24)return cells;
+  if(!Number.isInteger(lead)||lead< -24||lead>MAX_LEAD)return cells;
   if(lead<=0){
     for(const [id,p] of Object.entries(s.history[h]||{})){
       const q=location(id);
@@ -35,14 +36,14 @@ export function cellsAt(s,h){
 
 export function mixingHeight(s,h,id='c0'){
   const lead=h-s.h;
-  if(!Number.isInteger(lead)||Math.abs(lead)>24)return null;
+  if(!Number.isInteger(lead)||lead< -24||lead>MAX_LEAD)return null;
   const v=lead<0?s.winds?.[h]?.[id]?.[6]??(id==='c0'?s.analysis?.[h]?.pbl:null):s.grid[id]?.pbl?.[lead];
   return finite(v)&&v>=0?v:null;
 }
 
 export function windsAt(s,h,level,earlier={}){
   const lead=h-s.h,layer=levels[level],points=[];
-  if(!layer||!Number.isInteger(lead)||Math.abs(lead)>24)return points;
+  if(!layer||!Number.isInteger(lead)||lead< -24||lead>MAX_LEAD)return points;
   if(level==='airport'){
     if(lead>0)return points;
     for(const [name,p] of Object.entries(s.ground[h]||{})){
@@ -69,9 +70,9 @@ export function windsAt(s,h,level,earlier={}){
 }
 
 // Drop a neighbour outside the window rather than changing the spacing.
-export function compareHours(selected,gap){
-  const t=clamp(selected,-24,24),step=clamp(gap,1,24);
-  return [t-step,t,t+step].filter(h=>Math.abs(h)<=24);
+export function compareHours(selected,gap,last=MAX_LEAD){
+  const t=clamp(selected,-24,last),step=clamp(gap,1,24);
+  return [t-step,t,t+step].filter(h=>h>=-24&&h<=last);
 }
 
 // Clip each site's square against the other sites' perpendicular bisectors.

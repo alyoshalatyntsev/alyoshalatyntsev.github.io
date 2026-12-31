@@ -5,6 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {collectHour} from '../collect.mjs';
 import {chartSnapshot} from '../core/chart.mjs';
+import {decodeBoard} from '../core/horizon.mjs';
 
 const hour = 3600000;
 const start = 499600;
@@ -71,6 +72,31 @@ test('wrong-hour inputs cannot be written', async t => {
   t.after(() => rmSync(dir, {recursive:true,force:true}));
   await assert.rejects(collectHour(dir,start*hour,at=>issue(at-hour)),/Unexpected issue/);
   assert.deepEqual(readdirSync(dir),[]);
+});
+
+test('the issue and first chart serve both days while Android keeps its 25-entry array across retries',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'aqi-two-days-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const at=start*hour,net=Array.from({length:49},(_,i)=>50+i);
+  const full=now=>({...issue(now),status:{IQAir:{ok:false}},fc:{net,transport:net}});
+  const board=join(dir,'board.json');
+  for(const broken of [net.slice(0,48),[...net,null],net.with(29,null)]){
+    assert.ok((await collectHour(dir,at,now=>({...issue(now),fc:{net:broken}}))).retry);
+  }
+  assert.equal((await collectHour(dir,at,full)).leads,48);
+  for(const file of ['chart.json','issues/'+start+'.json']){
+    const data=read(join(dir,file));
+    assert.deepEqual((data.runs?.[start]??data).fc.net,net);
+  }
+  const current=()=>read(board).runs[start].fc;
+  assert.deepEqual(current().net,net.slice(0,25));
+  assert.deepEqual(current().netDay2,net.slice(25));
+  assert.deepEqual(current().transport,net);
+  await collectHour(dir,at+50000,assert.fail,async()=>({values:net,sourceHour:start,observed:62}));
+  assert.deepEqual(read(join(dir,'chart.json')).runs[start].fc.net,net);
+  await collectHour(dir,at+hour,issue);
+  assert.deepEqual(decodeBoard(read(board)).runs[start].fc,{net,transport:net,iqair:net});
+  assert.deepEqual(read(join(dir,'chart.json')).runs[start].fc.net,net);
 });
 
 test('recover a missing comparison in the same hour without reissuing any forecast',async t=>{

@@ -1,6 +1,7 @@
 import {$,state as S,hour,finite,fmt,day,stamp,esc,clamp,get} from './shared.js?v=20';
-import {xy} from './core/model.mjs';
-import {levels,cellsAt,windsAt,compareHours,voronoi,mixingHeight} from './core/wind.mjs?v=10';
+import {xy} from './core/model.mjs?v=28';
+import {hoursIn} from './core/horizon.mjs';
+import {levels,cellsAt,windsAt,compareHours,voronoi,mixingHeight} from './core/wind.mjs?v=28';
 
 const blue='#226ec5',orange='#d66725',green='#108762',ink='#172e42',grey='#8996a2';
 const aqi=['#80d9a1','#f5e878','#f9b169','#ec7774','#b489ba','#a5556b'];
@@ -181,13 +182,13 @@ function drawWind(){
   if(!s||$('atlas').hidden)return;
   // Keep the shared hover element outside any content about to be replaced.
   $('atlas').append($('mapTip'));$('mapTip').hidden=true;
-  const gap=+$('windGap').value,offsets=gap?compareHours(selectedHour,gap):[selectedHour];
+  const gap=+$('windGap').value,offsets=gap?compareHours(selectedHour,gap,hoursIn(s)):[selectedHour];
   const checked=windLevels(),host=$('windPanels');
   host.classList.toggle('single',!gap);
   host.style.setProperty('--hours',offsets.length);
   $('fullMap').hidden=zoom===1;
   $('windBack').disabled=selectedHour===-24;
-  $('windNext').disabled=selectedHour===24;
+  $('windNext').disabled=selectedHour===hoursIn(s);
   $('windStamp').textContent=stamp(s.h+selectedHour);
   $('windHour').setAttribute('aria-valuetext',stamp(s.h+selectedHour));
   const current=s.h===Math.floor(Date.now()/hour);
@@ -216,7 +217,7 @@ function drawWind(){
   }).join('');
 }
 function seekWind(t){
-  selectedHour=clamp(t,-24,24);
+  selectedHour=clamp(t,-24,hoursIn(S.snapshot));
   $('windHour').value=selectedHour;
   cancelAnimationFrame(paint);
   paint=requestAnimationFrame(drawWind);
@@ -244,18 +245,18 @@ function initWind(){
   $('windReset').onclick=()=>{stopWind();seekWind(0)};
   $('windPlay').onclick=()=>{
     if(timer)return stopWind();
-    if(selectedHour===24)seekWind(-24);
+    if(selectedHour===hoursIn(S.snapshot))seekWind(-24);
     $('windPlay').textContent='Ⅱ';$('windPlay').setAttribute('aria-label','Pause wind maps');
     timer=setInterval(()=>{
       if(document.hidden||$('atlas').hidden||!S.snapshot)return stopWind();
       seekWind(selectedHour+1);
-      if(selectedHour===24)stopWind();
+      if(selectedHour===hoursIn(S.snapshot))stopWind();
     },750);
   };
 }
 function windMaps(s){
   if(!prior)initWind();
-  if(prior!==s){rewind();prior=s}
+  if(prior!==s){$('windHour').max=hoursIn(s);rewind();prior=s}
   drawWind();
   // Only the first three saved issues predate the full height history. Their
   // extra past analysis is separate from the immutable forecast files.

@@ -1,6 +1,6 @@
 import {$,state as S,day,clock,stamp,finite,fmt,esc,key,color,names,path,clamp,ticks,focusLines,hour,forecastTypes} from './shared.js?v=20';
 import {drivers,failedFeeds} from './core/graphics.mjs?v=23';
-import {penalties,weekly} from './core/errors.mjs?v=10';
+import {penalties,weekly,WEEK} from './core/errors.mjs?v=28';
 import {forecastAxis,markTimes} from './forecast-axis.js?v=22';
 import {pointReadout} from './point-readout.js?v=20';
 
@@ -10,9 +10,10 @@ function legend(group,series,draw){
   const host=$(group+'Keys');
   // A replay-only selection must not leave the live chart empty.
   if(series.every(s=>hidden.has(group+'-'+s.id))&&series.length)hidden.delete(group+'-'+series[0].id);
-  host.innerHTML=series.map(({id,name,ink,dash,dots})=>{
+  host.innerHTML=series.map(({id,name,ink,dash,dots,matches})=>{
     const active=!hidden.has(group+'-'+id);
-    return '<button aria-pressed="'+active+'" data-id="'+id+'" class="'+(dots?'dots':'')+'">'+key(id,name,ink,dash)+'</button>';
+    const count=matches?'<small>'+matches+'/'+WEEK+' h</small>':'';
+    return '<button aria-pressed="'+active+'" data-id="'+id+'" class="'+(dots?'dots':'')+'">'+key(id,name,ink,dash)+count+'</button>';
   }).join('');
   host.onclick=e=>{
     const button=e.target.closest('button');
@@ -100,7 +101,8 @@ function timeline(id,group,series,range,baseline,empty,short=false){
     const first=rows[0];
     cross.innerHTML='<path d="M'+X(t)+' '+top+'V'+b+'" stroke="#718890" stroke-dasharray="3 3"/>'+
       (first?'<circle cx="'+X(t)+'" cy="'+Y(first[1])+'" r="4" fill="'+first[0].ink+'" stroke="white" stroke-width="1.5"/>':'');
-    readout.show(t,rows.map(([s,v])=>({ink:s.ink,label:s.name,value:fmt(v,2)})));
+    readout.show(t,rows.map(([s,v])=>({ink:s.ink,label:s.name,value:fmt(v,2)+
+      (s.matches?' · '+s.counts[t]+'/'+WEEK+' h':'')})));
   }
   el.onpointerleave=e=>{if(e.pointerType!=='touch')clear()};
   el.onblur=clear;
@@ -122,15 +124,20 @@ export function performanceChart(board,averaged,range){
   if(!comparisons.has(board)){
     const models=[...forecastTypes.us,...forecastTypes.cn];
     const lines=models.map(id=>{
-      const scores=penalties(board,id);
-      return {id,name:names(id),ink:color(id),points:values(scores),week:values(weekly(scores)),bold:id==='net'};
+      const scores=penalties(board,id),counts={};
+      return {id,name:names(id),ink:color(id),points:values(scores),week:values(weekly(scores,counts)),counts,bold:id==='net'};
     }).filter(s=>s.points.length);
     comparisons.set(board,lines);
   }
   const series=comparisons.get(board);
-  const lines=averaged?series.filter(s=>s.week.length).map(s=>({...s,points:s.week})):series;
-  const empty=averaged?'The 7-day average needs 126 matched hours in a full week.':'No matched forecasts in this interval.';
-  legend('performance',lines,()=>timeline('errorPlot','performance',lines,range,1,empty));
+  const lines=averaged?series.map(s=>{
+    const last=s.week.findLast(([h])=>h>=range.start&&h<=range.cutoff);
+    return {...s,points:s.week,matches:last&&s.counts[last[0]]};
+  }):series;
+  legend('performance',lines,()=>{
+    $('weekNote').hidden=!lines.some(s=>s.matches<WEEK&&!hidden.has('performance-'+s.id));
+    timeline('errorPlot','performance',lines,range,1,'No matched forecasts in this interval.');
+  });
 }
 
 const factors=[

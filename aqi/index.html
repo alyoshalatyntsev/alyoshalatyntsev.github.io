@@ -11,14 +11,15 @@ window.firstAQI=fetch('https://raw.githubusercontent.com/alyoshalatyntsev/alyosh
   {priority:'high',cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(4500)})
   .then(response=>response.ok?response.json():null).catch(()=>null);
 </script>
-<link rel="stylesheet" href="./style.css?v=27">
+<link rel="stylesheet" href="./style.css?v=28">
 <link rel="modulepreload" href="./shared.js?v=20">
-<link rel="modulepreload" href="./data.js?v=27">
-<link rel="modulepreload" href="./charts.js?v=25">
+<link rel="modulepreload" href="./core/horizon.mjs">
+<link rel="modulepreload" href="./data.js?v=28">
+<link rel="modulepreload" href="./charts.js?v=28">
 <link rel="modulepreload" href="./forecast-axis.js?v=22">
 <link rel="modulepreload" href="./core/time-markers.mjs">
 <link rel="modulepreload" href="./point-readout.js?v=20">
-<script type="module" src="./main.js?v=27"></script>
+<script type="module" src="./main.js?v=28"></script>
 </head>
 <body>
 <main class="wrap">
@@ -33,8 +34,8 @@ window.firstAQI=fetch('https://raw.githubusercontent.com/alyoshalatyntsev/alyosh
 <div id="chartWorkspace">
 <div class="tools" id="chartTools">
 <div class="tabs" id="panel" role="group" aria-label="Air quality index"><button data-v="us">US AQI</button><button data-v="cn">China AQI</button></div>
-<div class="tabs" id="horizon"><button data-v="7">7 hours</button><button data-v="24">24 hours</button><button data-v="custom">Custom</button></div>
-<label id="customWrap" hidden>Hours <input id="custom" type="number" min="1" max="24" value="12"></label>
+<div class="tabs" id="horizon" role="group" aria-label="Forecast length"><button data-v="7">7 hours</button><button data-v="24">24 hours</button><button data-v="48">48 hours</button><button data-v="custom">Custom</button></div>
+<label id="customWrap" hidden>Hours <input id="custom" type="number" min="1" max="48" value="12"></label>
 <div class="grow"></div>
 <button class="subtle" id="reset">Reset</button>
 <button id="edit" aria-expanded="false" aria-controls="lines"><svg viewBox="0 0 24 24"><path d="M3 6h6m4 0h8M3 18h10m4 0h4M9 3v6m8 6v6M3 12h2m4 0h12M5 9v6"/></svg> Edit lines</button>
@@ -59,6 +60,7 @@ window.firstAQI=fetch('https://raw.githubusercontent.com/alyoshalatyntsev/alyosh
 <span id="clock"></span>
 <button id="latest">Latest</button>
 </div>
+<p id="horizonNote" class="note" hidden></p>
 <section id="accuracy" aria-labelledby="errorsTitle" hidden>
 <div class="heading">
 <h2 id="errorsTitle">Errors</h2>
@@ -66,9 +68,10 @@ window.firstAQI=fetch('https://raw.githubusercontent.com/alyoshalatyntsev/alyosh
 </div>
 <div class="legend switches" id="performanceKeys"></div>
 <div class="plot" id="errorPlot" aria-label="Hourly forecast error relative to reference"></div>
+<p class="note" id="weekNote" hidden>Partial week. Counts show matched hours out of 168 at the last point of each line.</p>
 <details><summary>How errors are calculated</summary>
 <p class="note prose">Lower is better. A score of 1 matches the reference error. Each hourly score uses forecasts made 1–12 hours earlier. We convert the forecast and observation to equivalent PM₂.₅, divide the difference by the reference error for that lead and square it. We average the available scores within 1–6 and 7–12 hours, then weight each available band equally.</p>
-<p class="note prose">Caiyun and 2345 Tianqi are scored against Beijing’s China AQI. The other models, including IQAir, are scored against Beijing’s hourly PM₂.₅ converted to US AQI. The rolling seven-day mean requires at least 126 hourly scores in the preceding 168 hours. Missing scores are skipped.</p>
+<p class="note prose">Caiyun and 2345 Tianqi are scored against Beijing’s China AQI. The other models, including IQAir, are scored against Beijing’s hourly PM₂.₅ converted to US AQI. Each seven-day average uses all matched hours in the 168 hours ending at that point. Missing hours are skipped.</p>
 <p class="note prose">In the archive, Astra 3 and Upwind were run retrospectively. Other forecasts were recorded at the time.</p>
 </details>
 </section>
@@ -91,7 +94,7 @@ window.firstAQI=fetch('https://raw.githubusercontent.com/alyoshalatyntsev/alyosh
 <button id="windPlay" class="icon" aria-label="Play wind maps">▶</button>
 <button id="windBack" class="icon" aria-label="Previous wind hour">−</button>
 <output id="windStamp" for="windHour"></output>
-<input type="range" id="windHour" min="-24" max="24" step="1" value="0" aria-label="Wind map time">
+<input type="range" id="windHour" min="-24" max="48" step="1" value="0" aria-label="Wind map time">
 <button id="windNext" class="icon" aria-label="Next wind hour">+</button>
 <button id="windReset">Issue hour</button>
 </div>
@@ -129,7 +132,7 @@ window.firstAQI=fetch('https://raw.githubusercontent.com/alyoshalatyntsev/alyosh
 <div class="prose">
 <p>City and station measurements come from CNEMC and Beijing MEMC via <a href="https://quotsoft.net/air/">QuotSoft</a>. US AQI here means the hourly PM₂.₅ reading mapped through the <a href="https://www.epa.gov/aqs">EPA</a> breakpoints. It is a proxy for comparison, distinct from an official daily AQI or NowCast. China AQI is the published multi-pollutant index. <a href="https://www.iqair.cn/cn-en/air-quality/china/beijing/beijing">IQAir</a> reports its own US AQI and hourly forecasts. Caiyun via Xiaomi Weather and <a href="https://tianqi.2345.com/air-54511.htm">2345 Tianqi</a> supply China AQI forecasts.</p>
 <p>Air composition uses the <a href="https://atmosphere.copernicus.eu/">Copernicus Atmosphere Monitoring Service</a> global forecast via <a href="https://open-meteo.com/en/docs/air-quality-api">Open-Meteo</a>. Meteorological forecasts and 100 m wind analyses are from <a href="https://open-meteo.com/">Open-Meteo</a>. Data are adapted under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Airport reports come from <a href="https://aviationweather.gov/">NOAA Aviation Weather</a>. Surface wind on the chart is measured at Beijing Capital Airport.</p>
-<p>Wind arrows show the modelled temperature difference between 120 m and 2 m where profiles are available. A positive value means warmer air above cooler surface air. The downloadable issue includes hourly <a href="https://open-meteo.com/en/docs">weather profiles</a> from 24 hours before to 24 hours after the issue. Airport visibility marked &gt; is a lower bound.</p>
+<p>Wind arrows show the modelled temperature difference between 120 m and 2 m where profiles are available. A positive value means warmer air above cooler surface air. Downloadable <a href="https://open-meteo.com/en/docs">weather profiles</a> cover the previous 24 hours and up to 48 forecast hours. Airport visibility marked &gt; is a lower bound.</p>
 <p><a href="https://firms.modaps.eosdis.nasa.gov/content/active_fire/">NASA FIRMS</a> supplies VIIRS and MODIS heat detections. The 24-hour map covers about 1,000 km around Beijing. Older issues cover 600 km. Persistent cells (0.02°) have VIIRS detections on at least five days and three nights in the past week. Other repeat cells have detections on at least two days across either instrument.</p>
 <p>The temperature map shows the highest nighttime VIIRS brightness temperature in each cell. Squares mark persistent cells and circles mark other repeat cells seen that night. Clouds can hide sources. Heat alone cannot identify factories or measure their emissions.</p>
 <p>Each activity line uses its available readings from the past week. A city or heat source 150 km from Beijing has 37% of the weight of one in the centre. Both heat lines use VIIRS within 600 km for consistency. Nighttime heat uses the strongest reading per persistent cell each night. Other daytime heat sums the remaining daytime detections. <a href="https://jiaotong.baidu.com/">Baidu Maps</a> provides traffic conditions. Wind, humidity and mixing height use the Beijing weather grid. Astra 3 has no direct weights for traffic, heat or gases.</p>
@@ -139,15 +142,15 @@ window.firstAQI=fetch('https://raw.githubusercontent.com/alyoshalatyntsev/alyosh
 </section>
 <section id="model" aria-label="Forecast model" hidden>
 <h2>Forecast model</h2>
-<p class="prose"><strong>Astra 3</strong> is the main US AQI forecast. It starts with Beijing’s latest PM₂.₅ measurement. For each of the next 24 hours it traces the wind backwards to estimate where the air will come from. It gives more weight to monitors closer to that point.</p>
+<p class="prose"><strong>Astra 3</strong> starts with Beijing’s latest PM₂.₅ measurement. For each of the next 48 hours it traces the wind backwards to estimate where the air will come from. It gives more weight to monitors closer to that point. After hour 24 it gradually reduces the weight of the original readings and uses the latest 24 hours of forecast weather.</p>
 <p class="prose">Two hidden layers of 16 and 9 ReLU units adjust the forecast for incoming pollution, regional conditions, recent trends and weather. All weights were chosen by hand, without training.</p>
 <p class="prose"><strong>Upwind</strong> is a comparison. It uses only the starting measurement and the estimated pollution carried in by the wind.</p>
 <div id="explain">
-<label>Lead time <input id="explainHour" type="range" min="1" max="24" value="7"><output id="lead" for="explainHour"></output></label>
+<label>Lead time <input id="explainHour" type="range" min="1" max="48" value="7"><output id="lead" for="explainHour"></output></label>
 <p class="prose" id="prediction" aria-live="polite"></p>
 </div>
 <details><summary>Inputs, weights and limitations</summary><div id="weights"></div></details>
-<a class="button" href="./core/model.mjs" download>Download model and weights</a>
+<a class="button" href="./core/model.mjs?v=28" download>Download model and weights</a>
 </section>
 <div id="loading">Loading the latest saved readings…</div>
 </main>

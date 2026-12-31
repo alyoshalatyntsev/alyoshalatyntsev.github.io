@@ -1,4 +1,5 @@
 import {PLACES} from './places.mjs';
+import {completeForecast} from './horizon.mjs';
 
 // Keep the denominators and the actual requests on the same station lists.
 const ids=type=>Object.keys(PLACES).filter(id=>PLACES[id][3]===type);
@@ -10,7 +11,6 @@ export const weather={wind_speed_10m:'w10',wind_direction_10m:'dir10',wind_speed
   relative_humidity_2m:'rh',temperature_2m:'temp',precipitation:'rain',pressure_msl:'press',boundary_layer_height:'pbl',
   visibility:'vis',shortwave_radiation:'sun',cloud_cover:'cloud',wind_speed_850hPa:'w850',wind_direction_850hPa:'d850'};
 
-const complete=series=>Array.isArray(series)&&series.length===25&&series.every(Number.isFinite);
 const files={
   china_cities:[cities,'tracked cities'],china_sites:[stations,'national stations'],
   beijing_all:[local,'Beijing stations'],beijing_extra:[local,'Beijing stations']
@@ -27,7 +27,7 @@ export function inputCoverage({status,grid}){
     if(status[name].ok)continue;
     const [feed,area]=name.split(' · '),file=files[name.split(' ')[0]];
     if(name==='Weather · profiles'){
-      const covered=grid&&cities.filter(id=>Object.values(weather).every(k=>complete(grid[id]?.[k]))).length;
+      const covered=grid&&cities.filter(id=>Object.values(weather).every(k=>completeForecast(grid[id]?.[k]))).length;
       scope[name]={affected:profileCities.length,total:profileCities.length,unit:'profile cities',covered,gridTotal:cities.length};
     }else if((feed==='Weather'||feed==='CAMS')&&grids[area]){
       scope[name]={affected:grids[area].length,total:cities.length,unit:'cities'};

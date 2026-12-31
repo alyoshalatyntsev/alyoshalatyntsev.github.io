@@ -6,7 +6,7 @@ import {penalties} from '../core/errors.mjs';
 import {forecastTypes,defaultLines} from '../shared.js';
 
 const h=Date.parse('2027-01-01T00:00:00+08:00')/HOUR;
-const table=Array.from({length:26},(_,i)=>'<div>'+String(i%24).padStart(2,'0')+':00</div><b>'+(70+i)+'</b><span>6°</span>');
+const table=Array.from({length:50},(_,i)=>'<div>'+String(i%24).padStart(2,'0')+':00</div><b>'+(70+i)+'</b><span>6°</span>');
 const page=rows=>'<script>Hourly forecast</script><h2>Air quality in Beijing</h2>23:00, Dec 31 Local time '+
   '92 US AQI⁺ <h3>Hourly forecast</h3>Now 92 '+rows.join(' ')+' Daily forecast 01:00 222';
 
@@ -21,11 +21,12 @@ test('the chart controls and reset use a fixed list of maintained models',()=>{
   assert.deepEqual(defaultLines(),new Set(['net','transport','iqair','tianqi','caiyun','w10','w100']));
 });
 
-test('IQAir keeps the source reading separate and aligns hour 24 across local New Year',()=>{
+test('IQAir keeps the source reading separate and aligns both days across local New Year',()=>{
   const {sourceHour,observed,values}=iqair(page(table),h);
   assert.equal(sourceHour,h-1);
   assert.equal(observed,92);
-  assert.deepEqual(values,Array.from({length:25},(_,i)=>70+i));
+  assert.deepEqual(values,Array.from({length:49},(_,i)=>70+i));
+  assert.deepEqual(iqair(page(table.slice(0,25)),h).values.slice(25),Array(24).fill(null));
   assert.equal(iqair(page(table.filter((_,i)=>i!==12)),h).values[12],null);
   assert.equal(iqair(page(table),h-1).values[0],92);
   assert.throws(()=>iqair(page(table),h+3),/Stale/);
@@ -36,7 +37,9 @@ test('IQAir keeps the source reading separate and aligns hour 24 across local Ne
 test('Caiyun leaves unreported hours blank and validates provider, date and index',()=>{
   const aqi={brandInfo:{brands:[{brandId:'caiyun'}]},pubTime:'2027-01-01T01:00:00+08:00',value:Array(23).fill(60)};
   const data={forecastHourly:{aqi}};
-  assert.deepEqual(caiyun(data,h),[null,...Array(23).fill(60),null]);
+  assert.deepEqual(caiyun(data,h),[null,...Array(23).fill(60),...Array(25).fill(null)]);
+  aqi.value=Array.from({length:48},(_,i)=>i);
+  assert.equal(caiyun(data,h)[48],47);
   aqi.value[5]=555;
   assert.equal(caiyun(data,h)[6],null);
   assert.throws(()=>caiyun(data,h+12),/Stale/);
@@ -46,7 +49,7 @@ test('Caiyun leaves unreported hours blank and validates provider, date and inde
 test('IQAir observations and forecasts survive the rolling index and score only against later city readings',async()=>{
   const fail=async()=>new Response('',{status:503});
   const issue=await collect(h*HOUR,fail,null,async()=>page(table));
-  assert.equal(issue.status.IQAir.count,24);
+  assert.equal(issue.status.IQAir.count,48);
   issue.fc.net=Array(25).fill(100);
   issue.history[h-1]={c0:{pm:50}};
   const board=merge(null,issue);

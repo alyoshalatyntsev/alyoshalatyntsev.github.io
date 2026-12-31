@@ -1,4 +1,5 @@
 import {PLACES} from './places.mjs';
+import {MAX_LEAD} from './horizon.mjs';
 
 export const VERSION = 'Astra 3';
 export const finite=Number.isFinite;
@@ -86,6 +87,18 @@ export function layer(weights,x){
 }
 const dot=(w,x)=>Object.entries(w).reduce((s,[k,v])=>s+v*x[k],0);
 const valid=(x,def)=>finite(x)?x:def;
+// Require paired speed and direction, including the end of day two. A
+// truncated weather response can still support the ordinary one-day issue.
+function windHorizon(g){
+  const paired=t=>finite(g.w100?.[t])&&finite(g.dir?.[t]);
+  const count=(a,b)=>{
+    let n=0;
+    for(let i=a;i<=b;i++)if(paired(i))n++;
+    return n;
+  };
+  if(count(0,24)<19)return 0;
+  return paired(MAX_LEAD)&&count(25,MAX_LEAD)>=19?MAX_LEAD:24;
+}
 function network(features,weights){
   const first=layer(HIDDEN,features),second=layer(SECOND,first);
   const group=(...keys)=>keys.reduce((s,k)=>s+40*weights[k]*second[k],0);
@@ -113,37 +126,49 @@ export function predict({h,now,grid,past={},age=0}){
   slope=clamp(slope/(den||1),-13,11)*Math.exp(-age/2);
   const regional=sample(cities,0,0,75).pm??start;
   const net=[start],transport=[start],detail=[null];
+  const horizon=windHorizon(g),conditions=[];
+  if(!horizon)return null;
   let rain=0,north=0,avg=0;
-  for(let t=1;t<=24;t++){
+  for(let t=1;t<=horizon;t++){
     const lead=t+age;
     const tr=trace(field,t),dist=Math.hypot(tr.x,tr.y);
     const air=sample(sites,tr.x,tr.y,10+.055*dist);
     const support=tr.coverage*Math.min(1,sites.length/12)*Math.exp(-Math.max(0,(air.distance??999)-35)/120)*Math.min(1,dist/19);
+    // Trace the full path, but taper the influence of issue-time monitors
+    // after hour 24. Upwind remains the unadjusted transport comparison.
+    const base=Math.max(0,t-24),period=t-base;
+    const confidence=support*Math.exp(-base/24);
     const cam0=g.pm?.[0],cam=g.pm?.[t];
     // Anchor a concentration change to the measurement before allowing the
     // raw atmospheric forecast to influence the background at longer leads.
     const delta=finite(cam)&&finite(cam0)?cam-(cam0+(start-cam0)*(1-Math.exp(-lead/17))):0;
     const w=wind(field,0,0,t);
-    rain+=Math.max(0,valid(g.rain?.[t],0));
-    north+=w?.[1]??0;avg+=w?Math.hypot(...w):3;
+    // Use the last day of weather, so e.g. an early shower cannot continue
+    // washing particles out at hour 48 after a dry second day.
+    const step={rain:Math.max(0,valid(g.rain?.[t],0)),north:w?.[1]??0,speed:w?Math.hypot(...w):3};
+    conditions.push(step);
+    const old=conditions.length>24?conditions.shift():null;
+    rain+=step.rain-(old?.rain??0);
+    north+=step.north-(old?.north??0);
+    avg+=step.speed-(old?.speed??0);
     const load=clamp((start-3)/40,0,3.8);
     const pbl=valid(g.pbl?.[t],550);
     const f={
       transport:clamp((air.pm??start)-start,-Math.min(start,24+6*lead),16+3.1*lead)/40,
       chem:clamp(delta,-25-3*lead,16+2*lead)/40,trend:slope/40,
       regional:clamp(regional-start,-40,40)/40,
-      north:clamp(north/(t*6),-1.6,1.6),south:clamp(-north/(t*5),-1.4,1.4),
-      pressure:clamp((valid(g.press?.[t],1013)-valid(g.press?.[0],valid(g.press?.[t],1013)))/6,-1,1.4),
-      ventilation:clamp((avg/t-3.5)/4,-.8,1.6),still:clamp(1-avg/t/4,0,1),
+      north:clamp(north/(period*6),-1.6,1.6),south:clamp(-north/(period*5),-1.4,1.4),
+      pressure:clamp((valid(g.press?.[t],1013)-valid(g.press?.[base],valid(g.press?.[t],1013)))/6,-1,1.4),
+      ventilation:clamp((avg/period-3.5)/4,-.8,1.6),still:clamp(1-avg/period/4,0,1),
       humid:clamp((valid(g.rh?.[t],50)-50)/40,-1,1),
-      mix:clamp(Math.log((pbl+150)/(valid(g.pbl?.[0],pbl)+150))/1.8,-1,1),
-      rain:1-Math.exp(-rain/2.5),load
+      mix:clamp(Math.log((pbl+150)/(valid(g.pbl?.[base],pbl)+150))/1.8,-1,1),
+      rain:1-Math.exp(-Math.max(0,rain)/2.5),load
     };
-    const effect=network(f,readout(lead,load,support));
+    const effect=network(f,readout(lead,load,confidence));
     const pm=clamp(start+Object.values(effect).reduce((a,b)=>a+b,0),1,650);
     net.push(round(pm));
     transport.push(support>0?round(start+support*(1-Math.exp(-lead/3))*((air.pm??start)-start)):null);
-    detail.push({x:round(tr.x),y:round(tr.y),upwind:round(air.pm),support:round(support),sites:air.ids,
+    detail.push({x:round(tr.x),y:round(tr.y),upwind:round(air.pm),support:confidence,sites:air.ids,
       inputs:f,effects:Object.fromEntries(Object.entries(effect).map(([k,v])=>[k,round(v)]))});
   }
   return {net,transport,detail};

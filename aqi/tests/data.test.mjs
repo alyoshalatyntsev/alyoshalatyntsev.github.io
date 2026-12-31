@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {latest,readIssue,savedChart,rememberChart,validChart,covers,inputReport} from '../data.js';
 import {chartSnapshot} from '../core/chart.mjs';
+import {encodeBoard,decodeBoard} from '../core/horizon.mjs';
 import {merge} from '../core/archive.mjs';
 import {inputCoverage,grids,weather} from '../core/input-coverage.mjs';
 
@@ -56,6 +57,25 @@ test('a slower download cannot undo late readings or IQAir changes',async t=>{
   const result=await latest(null,chartSnapshot(newer));
   assert.deepEqual(result.board,newer);
   assert.equal(requests,2);
+});
+
+test('two-day curves survive the initial chart, full response and offline cache, with the right expiry',async t=>{
+  const net=Array.from({length:49},(_,i)=>101+i);
+  const full={...board,runs:{[h]:{at,obsHour:h,fc:{net}}}};
+  const packed=encodeBoard(full);
+  const chart=chartSnapshot(full);
+  assert.equal(validChart(chart,h+47),true);
+  assert.equal(validChart(chart,h+48),false);
+  const broken=structuredClone(packed);
+  broken.runs[h].fc.netDay2.pop();
+  assert.throws(()=>decodeBoard(broken));
+  let online=true;
+  simulate(t,path=>online&&path.endsWith('board.json')?Response.json(packed):fail());
+  assert.deepEqual((await latest()).board,full);
+  online=false;
+  assert.deepEqual((await latest()).board,full);
+  rememberChart(chart);
+  assert.deepEqual(savedChart().runs[h].fc.net,net);
 });
 
 test('forecasts load independently of the detailed map file or status file',async t=>{

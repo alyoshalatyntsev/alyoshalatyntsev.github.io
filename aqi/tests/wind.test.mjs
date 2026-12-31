@@ -6,7 +6,7 @@ import {us} from '../core/model.mjs';
 import {PLACES} from '../core/places.mjs';
 
 const h=499613;
-const row=v=>Array.from({length:25},(_,i)=>v+i);
+const row=v=>Array.from({length:49},(_,i)=>v+i);
 const city={w10:row(1),dir10:row(100),w100:row(2),dir:row(270),w850:row(8),d850:row(0),pm:row(45)};
 const issue={
  h,fc:{net:row(72)},pmfc:row(20),grid:{c0:city,c1:city},
@@ -20,18 +20,18 @@ test('measured colours never borrow future concentrations, or missing coordinate
  assert.deepEqual(cellsAt(issue,h-3),[]);
 });
 test('future Beijing uses the saved Astra 3 lead, other cities use hourly CAMS',()=>{
- for(let t=1;t<=24;t++){
+ for(let t=1;t<=48;t++){
    const [beijing,other]=cellsAt(issue,h+t);
    assert.equal(beijing.aqi,issue.fc.net[t]);assert.equal(beijing.source,'Astra 3');
    assert.equal(other.aqi,us(city.pm[t]));assert.equal(other.source,'CAMS');
  }
- assert.deepEqual(cellsAt(issue,h+25),[]);
+ assert.deepEqual(cellsAt(issue,h+49),[]);
 });
 test('surface, 100 m and pressure-level wind pairs use the correct hour and bearing',()=>{
  for(const [key,direction,wind,bearing] of [['w10','dir10',1,135],['w100','dir',2,0],['w850','d850',8,212]]){
    const past=windsAt(issue,h-1,key)[0];
    assert.equal(past.wind,wind);assert.equal(past.bearing,bearing);
-   for(let t=0;t<=24;t++){
+   for(let t=0;t<=48;t++){
      const now=windsAt(issue,h+t,key)[0];
      assert.equal(now.wind,city[key][t]);assert.equal(now.bearing,city[direction][t]);
    }
@@ -67,14 +67,16 @@ test('mixing heights use prior analyses and the correct future lead at each site
  assert.equal(mixingHeight(s,h),240);
  assert.equal(mixingHeight(s,h+24),264);
  assert.equal(mixingHeight(s,h+7,'c1'),307);
- assert.equal(mixingHeight(s,h+25),null);
+ assert.equal(mixingHeight(s,h+48),288);
+ assert.equal(mixingHeight(s,h+49),null);
 });
 test('comparison always includes the chosen hour and stays inside the window',()=>{
  for(const step of [1,3,6,12,24]){
    assert.deepEqual(compareHours(0,step),[-step,0,step]);
-   for(let t=-24;t<=24;t++){
+   assert.deepEqual(compareHours(24,step,24),[24-step,24]);
+   for(let t=-24;t<=48;t++){
      const hours=compareHours(t,step);
-     assert.ok(hours.includes(t));assert.ok(hours.every(h=>h>=-24&&h<=24));
+     assert.ok(hours.includes(t));assert.ok(hours.every(h=>h>=-24&&h<=48));
      assert.ok(hours.every((h,i)=>!i||h-hours[i-1]===step));
      assert.equal(new Set(hours).size,hours.length);
    }

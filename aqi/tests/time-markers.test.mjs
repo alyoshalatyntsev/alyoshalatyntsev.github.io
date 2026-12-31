@@ -7,16 +7,18 @@ const cutoff=Date.parse('2026-12-30T23:00:00+08:00')/3600000;
 const frame={start:cutoff-72,cutoff,end:cutoff+24,width:1100,left:40,right:1000,top:28,bottom:200};
 const x=(svg,id)=>Number(svg.match(new RegExp('data-marker="'+id+'"[^>]*><line x1="([^"]+)"'))?.[1]);
 
-test('switching between 7 and 24 hours changes the highlighted forecast without moving the time axis',()=>{
-  const range={start:cutoff-72,cutoff,end:cutoff+24};
+test('switching between 7, 24 and 48 hours changes the highlighted forecast without moving the time axis',()=>{
+  const range={start:cutoff-72,cutoff,end:cutoff+48};
   for(const width of [292,362,1270]){
     const full=forecastAxis(range,width,230);
-    const short=forecastAxis({...range,forecastEnd:cutoff+7},width,230);
-    assert.deepEqual(short.frame,full.frame);
-    assert.equal(short.labels,full.labels);
-    assert.equal(short.X(cutoff),full.X(cutoff));
-    const shaded=axis=>Number(axis.shade.match(/width="([^"]+)"/)[1]);
-    assert.ok(Math.abs(shaded(short)/shaded(full)-7/24)<1e-10);
+    for(const n of [7,24,36]){
+      const short=forecastAxis({...range,forecastEnd:cutoff+n},width,230);
+      assert.deepEqual(short.frame,full.frame);
+      assert.equal(short.labels,full.labels);
+      assert.equal(short.X(cutoff),full.X(cutoff));
+      const shaded=axis=>Number(axis.shade.match(/width="([^"]+)"/)[1]);
+      assert.ok(Math.abs(shaded(short)/shaded(full)-n/48)<1e-10);
+    }
   }
 });
 

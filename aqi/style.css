@@ -145,8 +145,8 @@ pre{padding:14px;background:var(--light);overflow:auto;font-size:.86rem}
  .wrap{width:calc(100% - 28px)}
  section{padding:12px 0 6px}
  #chartTools{display:grid;grid-template-columns:1fr auto;justify-items:start}
- #panel{grid-column:1/-1}
- #edit{grid-column:2;grid-row:2;justify-self:end}
+ #horizon{grid-column:1/-1}
+ #edit{grid-column:2;grid-row:1;justify-self:end}
  #customWrap{grid-column:1/-1}
  #reset{display:none}
  .graphhead{display:block}.graphhead h2{margin-bottom:6px}

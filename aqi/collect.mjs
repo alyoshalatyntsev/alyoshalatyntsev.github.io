@@ -4,6 +4,7 @@ import {pathToFileURL} from 'node:url';
 import {collect, epoch, readIQAir, readLateMeasurements} from './core/feeds.mjs';
 import {merge, mergeReadings, summary} from './core/archive.mjs';
 import {chartSnapshot} from './core/chart.mjs';
+import {completeForecast,encodeBoard,decodeBoard} from './core/horizon.mjs';
 
 const read = file => JSON.parse(readFileSync(file, 'utf8'));
 const write = (file, value, flag='w') => writeFileSync(file, JSON.stringify(value)+'\n', {flag});
@@ -25,7 +26,7 @@ export async function collectHour(dir, at=Date.now(), gather=collect, getIQAir=r
   const boardFile = join(dir, 'board.json');
   const chartFile = join(dir, 'chart.json');
   const statusFile = join(dir, 'status.json');
-  const previous = existsSync(boardFile) ? read(boardFile) : null;
+  const previous = existsSync(boardFile) ? decodeBoard(read(boardFile)) : null;
   if (previous && (!previous.runs?.[previous.h] || previous.latest !== previous.h)) {
     throw Error('Invalid forecast index');
   }
@@ -76,10 +77,10 @@ export async function collectHour(dir, at=Date.now(), gather=collect, getIQAir=r
       if(!existsSync(chartFile)||!Number.isInteger(read(chartFile).origin))saveChart(chartFile,previous);
       return receipt;
     }
-    write(boardFile,previous);
+    write(boardFile,encodeBoard(previous));
     saveChart(chartFile,previous);
     write(statusFile,{...read(statusFile),...updates});
-    const saved=read(boardFile);
+    const saved=decodeBoard(read(boardFile));
     if(updates.iqairAt && JSON.stringify(saved.runs[h].fc.iqair)!==
         JSON.stringify(read(join(dir,'issues',h+'-iqair.json')).values))throw Error('IQAir comparison read-back failed');
     if(updates.readingsAt && saved.city[h].pm!==read(join(dir,'issues',h+'-readings.json')).rows.c0.pm)
@@ -89,7 +90,7 @@ export async function collectHour(dir, at=Date.now(), gather=collect, getIQAir=r
   const issue = await gather(at, fetch, previous);
   if (issue.h !== h || epoch(issue.at) !== h) throw Error('Unexpected issue hour');
   const receipt = summary(issue);
-  if (issue.fc.net?.length !== 25 || !issue.fc.net.every(Number.isFinite)) {
+  if (!completeForecast(issue.fc.net)) {
     write(statusFile, {last:previous?.h ?? null, lastFailure:receipt});
     return {...receipt, retry:true};
   }
@@ -97,11 +98,11 @@ export async function collectHour(dir, at=Date.now(), gather=collect, getIQAir=r
   mkdirSync(join(dir, 'issues'), {recursive:true});
   write(file, issue, 'wx');
   const next=merge(previous,issue);
-  write(boardFile,next);
+  write(boardFile,encodeBoard(next));
   saveChart(chartFile,next);
   write(statusFile, {last:h, lastFailure:null});
   const saved = read(file);
-  const index = read(boardFile);
+  const index = decodeBoard(read(boardFile));
   if (read(statusFile).last !== h || index.latest !== h || saved.h !== h ||
       JSON.stringify(index.runs[h].fc) !== JSON.stringify(saved.fc)) {
     throw Error('Forecast read-back failed');

@@ -58,16 +58,21 @@ test('relative errors weight the two lead bands equally, leaving missing targets
  const p=penalties({runs,city:{[h]:{us:0},[h+1]:{us:null}}},'net');
  assert.equal(p[h],(9/scale(7))**2/2);assert.equal(p[h+1],undefined);
 });
-test('seven-day mean needs a full window and 126 measured hours, without interpolation',()=>{
+test('seven-day mean includes the first match and counts only matched hours in the last week',()=>{
  const scores=Object.fromEntries(Array.from({length:169},(_,t)=>[t,1]));
- assert.deepEqual(weekly(scores),{167:1,168:1});
- for(let i=1;i<=42;i++)delete scores[i];
- assert.deepEqual(weekly(scores),{167:1,168:1});
- delete scores[43];assert.deepEqual(weekly(scores),{});
+ const counts={};
+ assert.deepEqual(weekly(scores,counts),scores);
+ assert.deepEqual([counts[0],counts[166],counts[167],counts[168]],[1,167,168,168]);
+ for(let i=1;i<=43;i++)delete scores[i];
  for(let i=169;i<=211;i++)scores[i]=2;
- assert.equal(weekly(scores)[168],undefined);assert.equal(weekly(scores)[169],127/126);
+ assert.equal(weekly(scores,counts)[168],1);assert.equal(counts[168],125);
+ assert.equal(weekly(scores)[169],127/126);
  assert.equal(weekly(scores)[211],211/168);
  delete scores[180];assert.equal(weekly(scores)[180],undefined);
+ assert.deepEqual(weekly({}),{});
+ const sparse={};
+ assert.deepEqual(weekly({1:0,2:null,3:NaN,168:2,169:4,500:7},sparse),{1:0,168:1,169:3,500:7});
+ assert.deepEqual(sparse,{1:1,168:2,169:2,500:1});
 });
 test('China AQI forecasts are scored against the reported China index',()=>{
  const runs={[h-1]:{fc:{caiyun:[null,50],tianqi:[null,100]}}},city={[h]:{us:20,cn:50}};
