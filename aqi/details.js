@@ -1,7 +1,9 @@
 import {$,state as S,fmt,stamp,esc,hour,get,options} from './shared.js?v=20';
 import {HIDDEN,SECOND,readout,us} from './core/model.mjs';
 import {PLACES} from './core/places.mjs';
-import {readIssue,inputReport} from './data.js?v=26';
+import {readIssue,inputReport} from './data.js?v=27';
+import {inputCoverage} from './core/input-coverage.mjs';
+export {inputCoverage};
 import {issueCharts} from './timelines.js?v=23';
 import {renderAtlas} from './maps.js?v=23';
 export {renderScores} from './accuracy.js?v=23';
@@ -30,9 +32,10 @@ function sources(){
  $('satelliteCounts').hidden=!counts.length;
  $('satelliteCounts').textContent=counts.length?'Heat detections in the 7 days to '+stamp(r.heat.h)+' · '+
    counts.map(([sat,n])=>sat+' '+n.toLocaleString('en-US')).join(' · '):'';
- const {count,label,items}=inputReport(S.new.runs[r.h],r.status);
+ const run=S.new.runs[r.h];
+ const {count,label,items}=inputReport(run,r.status,run.inputs?.coverage??inputCoverage(r));
  $('missingFeeds').hidden=!count;
- $('missingFeeds').textContent=count?label+' · '+items.map(([name,reason])=>name+' ('+reason+')').join(' · '):'';
+ $('missingFeeds').textContent=count?[label,...items.map(([name,reason,impact])=>name+' ('+reason+'). '+impact)].join('\n'):'';
 }
 function explain(){
  const h=Number($('explainHour').value);

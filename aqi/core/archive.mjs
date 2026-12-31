@@ -2,6 +2,7 @@ import {collect,epoch,bjt} from './feeds.mjs';
 import {us,finite} from './model.mjs';
 import {PLACES} from './places.mjs';
 import {drivers,failedFeeds} from './graphics.mjs';
+import {inputCoverage} from './input-coverage.mjs';
 
 export const catalogue=Object.fromEntries(Object.entries(PLACES).map(([id,p])=>[id,p.slice(0,4)]));
 const limit=(dict,cut)=>Object.fromEntries(Object.entries(dict).filter(([h])=>Number(h)>=cut));
@@ -34,7 +35,7 @@ export function merge(board,s){
   if(finite(s.iqair?.us))(city[s.iqair.h]??={}).iqair=s.iqair.us;
   const missing=failedRequests(s.status);
   runs[s.h]??={at:s.at,fc:s.fc,mode:s.mode,obsHour:s.obsHour,count:s.count,failed:missing.length,
-    inputs:missing.length?{total:Object.keys(s.status).length,missing}:undefined,
+    inputs:missing.length?{total:Object.keys(s.status).length,missing,coverage:inputCoverage(s)}:undefined,
     errors:failedFeeds(s.status)};
   const history=limit(board?.drivers||{},high-24*7);
   for(const [h,row] of Object.entries(drivers(s)))history[h]={...history[h],...row};

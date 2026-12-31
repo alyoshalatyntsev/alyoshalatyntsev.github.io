@@ -1,6 +1,8 @@
 import {PLACES} from './places.mjs';
+import {airports,grids,profileCities,weather} from './input-coverage.mjs';
 import {predict,VERSION,finite,us,round} from './model.mjs';
 import {heatSummary,heatDistance,heatRadiusKm,passTime} from './graphics.mjs';
+export {airports};
 
 export const HOUR=3600000;
 export const epoch=ms=>Math.floor(ms/HOUR);
@@ -62,24 +64,16 @@ export function caiyun(data,h){
   if(values.slice(1).filter(finite).length<10)throw Error('Incomplete Caiyun forecast');
   return values;
 }
-const cities=Object.keys(PLACES).filter(k=>k[0]==='c');
 const keys={};
 for(const [id,p] of Object.entries(PLACES))(keys[p[3]]??=new Map()).set(p[4],id);
 const airMetrics={'PM2.5':'pm',PM10:'pm10',AQI:'cn',SO2:'so2',NO2:'no2',O3:'o3',CO:'co'};
-const weather={wind_speed_10m:'w10',wind_direction_10m:'dir10',wind_speed_100m:'w100',wind_direction_100m:'dir',
-  relative_humidity_2m:'rh',temperature_2m:'temp',precipitation:'rain',pressure_msl:'press',boundary_layer_height:'pbl',
-  visibility:'vis',shortwave_radiation:'sun',cloud_cover:'cloud',wind_speed_850hPa:'w850',wind_direction_850hPa:'d850'};
 const cams={pm2_5:'pm',pm10:'pm10',carbon_monoxide:'co',nitrogen_dioxide:'no2',sulphur_dioxide:'so2',ozone:'o3',dust:'dust',aerosol_optical_depth:'aod',uv_index:'uv'};
-// Beijing, Tianjin and the eleven Hebei cities. Request separately so an
-// unavailable level cannot prevent an ordinary wind forecast from issuing.
-const profileCities=cities.slice(0,13);
 const profile={temperature_2m:'temp2',temperature_80m:'temp80',temperature_120m:'temp120',temperature_180m:'temp180',
   dew_point_2m:'dew',wind_gusts_10m:'gust',cloud_cover_low:'lowCloud',surface_pressure:'surfacePressure',
   temperature_925hPa:'temp925',relative_humidity_925hPa:'rh925',geopotential_height_925hPa:'z925',
   wind_speed_925hPa:'w925',wind_direction_925hPa:'d925',snow_depth:'snowDepth',
   soil_moisture_0_to_1cm:'soilMoisture',precipitation_probability:'rainProbability'};
 const columnsFor=kind=>kind==='air'?cams:kind==='profile'?profile:weather;
-export const airports=['ZBAA','ZBAD','ZBTJ','ZBSJ','ZBZJ','ZBHH','ZBDS','ZBYN','ZBCF','ZBDT','ZSJN','ZSYT','ZSQD','ZYTL','ZBTL','ZBUL','ZBCD','ZBLA'];
 // All dates inside the archive use UTC epoch hours. Only source adapters
 // and UI formatting know which feeds publish China Standard Time.
 export function readCSV(body,s,group,date){
@@ -277,11 +271,12 @@ export async function collect(at=Date.now(),pull=fetch,previous=null,loadIQAir){
   }
   // Isolate Beijing so a problem with one regional grid never suppresses the city.
   for(const type of ['weather','air']){
-    for(const ids of [['c0'],cities.slice(1,30),cities.slice(30)]){
-      queue((type==='air'?'CAMS':'Weather')+' · '+(ids.length===1?'Beijing':ids[0]==='c1'?'region A':'region B'),
+    for(const [area,ids] of Object.entries(grids)){
+      queue((type==='air'?'CAMS':'Weather')+' · '+area,
         modelURL(ids,type,ids.length===1),x=>readGrid(x,s,ids,type));
     }
   }
+  // An unavailable upper level must never prevent an ordinary wind forecast.
   queue('Weather · profiles',modelURL(profileCities,'profile'),x=>readGrid(x,s,profileCities,'profile'));
   queue('Airport observations','https://aviationweather.gov/api/data/metar?ids='+airports.join(',')+'&format=json&hours=76',r=>metar(r,s));
   queue('2345 Tianqi','https://tianqi.2345.com/air-54511.htm',t=>{

@@ -66,7 +66,7 @@ export async function readIssue(h){
 }
 
 function sourceName(name){
-  if(name==='Weather · profiles')return 'Weather profiles for 13 cities';
+  if(name==='Weather · profiles')return 'Weather profiles';
   const files={china_cities:'City air quality',china_sites:'Station air quality',
     beijing_all:'Beijing station readings',beijing_extra:'Additional Beijing readings'};
   const match=/^(\w+) (\d{4})(\d{2})(\d{2})$/.exec(name);
@@ -74,12 +74,24 @@ function sourceName(name){
   return name.replace(/^FIRMS weekly · /,'Weekly heat detections · ').replace(/^FIRMS · /,'Heat detections · ');
 }
 
-export function inputReport(run,status){
+function impact(scope,total){
+  if(!scope)return total?'1 of '+total+' input requests.':'';
+  const {affected,unit,requested,covered,gridTotal}=scope;
+  const ratio=affected+' of '+scope.total;
+  if(unit==='profile cities')return 'Profiles missing for '+ratio+' cities.'+
+    (Number.isInteger(covered)?' Standard weather forecasts complete for '+covered+' of '+gridTotal+' cities.':'');
+  if(requested)return 'This request covered '+ratio+' '+unit+'.';
+  if(unit==='traffic cities')return 'Traffic data missing for '+ratio+' cities.';
+  return ratio+' '+unit+' affected.';
+}
+
+export function inputReport(run,status,coverage=run.inputs?.coverage){
   const rows=status?Object.entries(status):null;
   const total=rows?.length??run.inputs?.total;
   const missing=rows?rows.filter(([,v])=>!v.ok).map(([name,v])=>[name,v.reason]):run.inputs?.missing;
   const items=missing?.filter(([name])=>!(name==='IQAir'&&run.iqairAt))
-    .map(([name,reason])=>[sourceName(name),reason==='Timeout'?'Request timed out':reason||'No data returned']);
+    .map(([name,reason])=>[sourceName(name),reason==='Timeout'?'Request timed out':reason||'No data returned',
+      impact(coverage?.[name],total)]);
   const count=items?.length??Math.max(0,(run.failed||0)-(run.iqairAt?1:0));
   const label=total?count+' of '+total+' inputs missing':count+(count===1?' input missing':' inputs missing');
   return {count,label,items};

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {latest,readIssue,savedChart,rememberChart,validChart,covers,inputReport} from '../data.js';
 import {chartSnapshot} from '../core/chart.mjs';
 import {merge} from '../core/archive.mjs';
+import {inputCoverage,grids,weather} from '../core/input-coverage.mjs';
 
 const h=Math.floor(Date.now()/3600000),at=h*3600000;
 const fc={net:Array(25).fill(101)};
@@ -127,15 +128,49 @@ test('only the current chart carries the missing input list and late IQAir is ex
   const board=merge(old,{...run,status});
   const chart=chartSnapshot(board),current=chart.runs[h];
   assert.equal(chart.runs[h-1].inputs,undefined);
+  const profiles=['Weather profiles','Request timed out','Profiles missing for 13 of 13 cities. Standard weather forecasts complete for 0 of 59 cities.'];
   assert.deepEqual(inputReport(current),{count:2,label:'2 of 4 inputs missing',
-    items:[['Weather profiles for 13 cities','Request timed out'],['IQAir','HTTP 503']]});
+    items:[profiles,['IQAir','HTTP 503','1 of 2 external US AQI forecasts affected.']]});
   current.iqairAt=at+300000;
   assert.deepEqual(inputReport(current),{count:1,label:'1 of 4 inputs missing',
-    items:[['Weather profiles for 13 cities','Request timed out']]});
+    items:[profiles]});
   assert.deepEqual(inputReport(current,status),inputReport(current));
   assert.equal(inputReport({failed:1,iqairAt:at}).count,0);
   assert.equal(inputReport({failed:2,iqairAt:at}).label,'1 input missing');
   assert.equal(inputReport({failed:0,mode:'partial'}).count,0);
+});
+
+test('profile failures distinguish the separate standard weather coverage and partial grids',()=>{
+  const values=Object.fromEntries(Object.values(weather).map(k=>[k,Array(25).fill(0)]));
+  const grid=Object.fromEntries(Object.values(grids).flat().map(id=>[id,values]));
+  const status={'Weather · profiles':{ok:false,reason:'Timeout'}};
+  const report=()=>inputReport({failed:1},status,inputCoverage({status,grid})).items[0][2];
+  assert.equal(report(),'Profiles missing for 13 of 13 cities. Standard weather forecasts complete for 59 of 59 cities.');
+  grid.c0={...values,w100:[null,...Array(24).fill(2)]};
+  assert.match(report(),/58 of 59 cities/);
+  delete grid.c3;
+  assert.match(report(),/57 of 59 cities/);
+});
+
+test('failed sources use their own locations or source groups and separate satellite windows',()=>{
+  const failed=['Weather · region A','CAMS · Beijing','CAMS · region B','Traffic · Beijing','Traffic · Tianjin',
+    'Airport observations','Caiyun','FIRMS · NOAA-20','FIRMS weekly · MODIS','FIRMS weekly · NOAA-21',
+    'china_cities 20261230','china_sites 20261231','beijing_all 20261231','beijing_extra 20261231','Other source'];
+  const ok=['Traffic · Baoding','Traffic · Shijiazhuang','Traffic · Tangshan','Traffic · Langfang','2345 Tianqi',
+    'FIRMS · NOAA-21','FIRMS · MODIS','FIRMS weekly · NOAA-20'];
+  const status=Object.fromEntries([...failed,...ok].map(k=>[k,{ok:ok.includes(k)}]));
+  const issue={...run,status},coverage=inputCoverage(issue);
+  const summary=merge(null,issue).runs[h];
+  const items=inputReport(summary,status,coverage).items;
+  assert.deepEqual(items,inputReport(summary).items);
+  assert.equal(items.length,failed.length);
+  assert.deepEqual(items.map(item=>item[2].match(/\d+ of \d+/)?.[0]),[
+    '29 of 59','1 of 59','29 of 59','2 of 6','2 of 6','18 of 18','1 of 2','1 of 3','2 of 3','2 of 3',
+    '59 of 59','270 of 270','35 of 35','35 of 35','1 of 23'
+  ]);
+  assert.match(items[5][2],/airports/);
+  assert.match(items[7][2],/daily satellite/);
+  assert.match(items[8][2],/weekly satellite/);
 });
 
 test('an older issue uses the same download for map and input details, with retry on failure',async t=>{

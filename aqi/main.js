@@ -1,43 +1,53 @@
 import {$,state as S,stamp,day,clock,hour,get} from './shared.js?v=20';
-import {latest,savedChart,rememberChart,validChart,covers,inputReport,readIssue} from './data.js?v=26';
+import {latest,savedChart,rememberChart,validChart,covers,inputReport,readIssue} from './data.js?v=27';
 import {setupCharts,renderChart,renderSecondary,lineOptions} from './charts.js?v=25';
 
 let refreshing=false,details,detailsRequest,displayHour;
 function notify(msg){$('notice').hidden=!msg;$('notice').textContent=msg}
 const inputNotice=$('inputNotice'),reasons=$('inputReasons');
-let inputAt,inputStatus;
-function showInputs(B,issue){
+let inputAt,inputStatus,coverage;
+function showInputs(B,issue,measure=details?.inputCoverage){
  const run=B.runs[B.h];
  if(inputAt!==run.at){
    inputAt=run.at;
    inputStatus=null;
+   coverage=null;
    inputNotice.open=false;
  }
- if(issue?.at===inputAt)inputStatus=issue.status;
- const {count,label,items}=inputReport(run,inputStatus);
+ if(issue?.at===inputAt){
+   inputStatus=issue.status;
+   // Older issues predate the compact coverage counts.
+   if(run.failed&&!run.inputs?.coverage&&measure)coverage??=measure(issue);
+ }
+ const {count,label,items}=inputReport(run,inputStatus,run.inputs?.coverage??coverage);
  inputNotice.hidden=!count;
  if(!count){inputNotice.open=false;reasons.replaceChildren();return}
  $('inputCount').textContent=label;
  if(!items){reasons.textContent='Loading input details…';return}
  const list=document.createElement('ul');
- for(const [name,reason] of items){
+ for(const [name,reason,impact] of items){
    const row=document.createElement('li'),source=document.createElement('strong');
    source.textContent=name;
    row.append(source,' — '+reason);
+   if(impact){
+     const note=document.createElement('div');
+     note.textContent=impact;
+     row.append(note);
+   }
    list.append(row);
  }
  reasons.replaceChildren(list);
 }
 inputNotice.ontoggle=async()=>{
  const B=S.new?.latest?S.new:S.live,at=inputAt;
- if(!inputNotice.open||inputStatus||B.runs[B.h].inputs)return;
- reasons.textContent='Loading input details…';
+ if(!inputNotice.open||coverage||B.runs[B.h].inputs?.coverage)return;
+ if(!B.runs[B.h].inputs)reasons.textContent='Loading input details…';
  try{
-   const issue=await readIssue(B.h);
+   const [issue,{inputCoverage}]=await Promise.all([readIssue(B.h),import('./core/input-coverage.mjs')]);
    if(issue.at!==at)throw Error('Different forecast');
-   if(inputAt===at)showInputs(S.new?.latest?S.new:B,issue);
+   if(inputAt===at)showInputs(S.new?.latest?S.new:B,issue,inputCoverage);
  }catch{
-   if(inputAt===at&&!inputStatus)reasons.textContent='Could not load input details. Close and reopen to retry.';
+   if(inputAt===at&&!inputStatus&&!B.runs[B.h].inputs)reasons.textContent='Could not load input details. Close and reopen to retry.';
  }
 };
 function describe(B,health,backup){
@@ -71,7 +81,7 @@ function showFirst(chart){
 }
 
 function loadDetails(){
- return detailsRequest??=import('./details.js?v=26').catch(()=>null);
+ return detailsRequest??=import('./details.js?v=27').catch(()=>null);
 }
 async function replay(){
  const {us}=await import('./core/model.mjs');

@@ -122,9 +122,10 @@ input[type=checkbox]{accent-color:var(--navy);min-height:0;width:17px;height:17p
 #inputNotice summary:focus-visible{outline:2px solid #008574;outline-offset:2px}
 #inputReasons{padding:0 15px 11px;font-size:.9rem;overflow-wrap:anywhere}
 #inputReasons ul{margin:0;padding-left:1.2rem}
-#inputReasons li+li{margin-top:5px}
+#inputReasons li+li{margin-top:10px}
+#inputReasons li div{margin-top:2px;max-width:65ch}
 
-#missingFeeds{color:var(--orange)}
+#missingFeeds{color:var(--orange);white-space:pre-line;overflow-wrap:anywhere}
 .empty{padding:30px 0;color:var(--grey)}
 details{margin:14px 0}
 summary{cursor:pointer;width:fit-content;color:var(--blue);font-size:.92rem}
