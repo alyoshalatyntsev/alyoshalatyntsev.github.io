@@ -125,7 +125,7 @@ function plot(p,fullLines,range){
     svg+='<defs><linearGradient id="'+id+'" gradientUnits="userSpaceOnUse" x1="'+X(l.issue)+'" x2="'+X(l.pts.at(-1)[0])+'"><stop stop-color="'+l.ink+'"/><stop offset="1" stop-color="'+l.ink+'" stop-opacity=".24"/></linearGradient></defs>';
     stroke='url(#'+id+')';
    }
-   svg+='<g data-series="'+l.k+'" data-line="'+l.id+'" opacity="'+opacity+'" style="--line:'+l.ink+'"><path stroke="'+stroke+'" stroke-width="'+sw+'" fill="none" stroke-linejoin="round" stroke-linecap="round" d="'+d+'" '+(l.dash?'stroke-dasharray="5 3"':'')+'/>';
+   svg+='<g data-series="'+l.k+'" data-line="'+l.id+'" opacity="'+opacity+'"><path stroke="'+stroke+'" stroke-width="'+sw+'" fill="none" stroke-linejoin="round" stroke-linecap="round" d="'+d+'" '+(l.dash?'stroke-dasharray="5 3"':'')+'/>';
    const [u,v]=l.pts[0],end=l.pts.at(-1);
    if(!l.obs||l.pts.length===1)svg+='<circle cx="'+X(u)+'" cy="'+Y(v)+'" r="'+(prominent?3.3:2.1)+'" fill="'+l.ink+'" stroke="#fff" stroke-width=".8"/>';
    for(let i=1;i<l.pts.length;i++)if(l.pts[i][0]-l.pts[i-1][0]>1)svg+='<circle cx="'+X(l.pts[i][0])+'" cy="'+Y(l.pts[i][1])+'" r="2" fill="'+l.ink+'"/>';

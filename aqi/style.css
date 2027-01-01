@@ -87,10 +87,10 @@ small{font-size:.85rem;color:var(--grey)}
 .point-value span{overflow:hidden;text-overflow:ellipsis}
 .point-more .point-value{flex:none}
 .point-readout b{font-weight:650}
-.plot .muted{opacity:.23;filter:grayscale(1)}
-.plot .focused{opacity:1}
-.plot .focused:not(.endLabel)>path{stroke-width:3.1}
-.forecast-plots .focused:not(.endLabel)>path{stroke:var(--line)}
+.plot .muted:not([data-line]){opacity:.23;filter:grayscale(1)}
+.plot .focused:not([data-line])>path{stroke-width:3.1}
+/* Keep each selected forecast's original gradient, opacity and line width. */
+.forecast-plots .plot .muted{opacity:.08}
 .forecast-plots .switches{margin:0}
 .forecast-plots .switches .muted{color:#7b8289;filter:grayscale(1)}
 .forecast-plots .switches [aria-pressed=true]{background:var(--light)}

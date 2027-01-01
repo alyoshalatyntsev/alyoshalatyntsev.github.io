@@ -1,6 +1,6 @@
 import {$,state as S,stamp,day,clock,hour,get} from './shared.js?v=30';
 import {latest,savedChart,rememberChart,validChart,covers,inputReport,readIssue} from './data.js?v=28';
-import {setupCharts,renderChart,renderSecondary,lineOptions} from './charts.js?v=30';
+import {setupCharts,renderChart,renderSecondary,lineOptions} from './charts.js?v=31';
 import {MAX_LEAD,hoursIn} from './core/horizon.mjs';
 
 let refreshing=false,details,detailsRequest,displayHour;
