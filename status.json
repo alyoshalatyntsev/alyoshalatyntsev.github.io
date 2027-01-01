@@ -1,1 +1,1 @@
-{"last":499673,"lastFailure":{"h":499674,"beijing":"2027-01-02T02","at":1798828444659,"mode":"weather missing","observation":499674,"pm":10,"stationsAndCities":309,"grid":59,"leads":0,"profiles":13,"heat24h":297,"heatWeek":{"asOf":"2027-01-01T20","radiusKm":1000,"bySatellite":{"NOAA-20":1596,"NOAA-21":1774,"Aqua":48},"persistent":35,"otherRepeat":246,"missing":[]},"missing":[["Weather · Beijing","UND_ERR_CONNECT_TIMEOUT"]]}}
+{"last":499674,"lastFailure":null}
